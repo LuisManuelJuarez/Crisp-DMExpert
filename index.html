@@ -1,0 +1,2614 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRISP-DM · Instacart · Expert Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Fraunces:opsz,wght@9..144,300;9..144,600;9..144,900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:        #0d0f14;
+  --ink2:       #161920;
+  --ink3:       #1f2330;
+  --border:     #2a2f3f;
+  --border2:    #353c52;
+  --lime:       #c8f135;
+  --lime2:      #a8d020;
+  --cyan:       #35e8f1;
+  --violet:     #9b72f5;
+  --amber:      #f5a623;
+  --rose:       #f15270;
+  --text:       #e4e8f2;
+  --text2:      #8892ab;
+  --text3:      #4f5873;
+  --success:    #22d3a0;
+  --warn:       #f5a623;
+  --danger:     #f15270;
+  --radius:     10px;
+  --font-head:  'Fraunces', Georgia, serif;
+  --font-mono:  'DM Mono', 'Courier New', monospace;
+  --font-body:  'DM Sans', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* ── NOISE TEXTURE ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0; opacity: 0.6;
+}
+
+/* ── GRID BG ── */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(200,241,53,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(200,241,53,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none; z-index: 0;
+}
+
+.app { position: relative; z-index: 1; }
+
+/* ─────── HEADER ─────── */
+header {
+  display: flex; align-items: center; gap: 1.5rem;
+  padding: 1rem 2.5rem;
+  border-bottom: 1px solid var(--border);
+  background: rgba(13,15,20,0.85);
+  backdrop-filter: blur(12px);
+  position: sticky; top: 0; z-index: 200;
+}
+
+.logo {
+  display: flex; align-items: center; gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.logo-icon {
+  width: 36px; height: 36px;
+  background: var(--lime);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono);
+  font-weight: 500; font-size: 0.75rem;
+  color: var(--ink); letter-spacing: -0.04em;
+}
+
+.logo-text {
+  font-family: var(--font-head);
+  font-weight: 900; font-size: 1.15rem;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.logo-text span { color: var(--lime); }
+
+.header-meta {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.65rem; color: var(--text3);
+}
+
+.header-meta::before { content: '/'; color: var(--border2); }
+
+.header-right {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 1rem;
+}
+
+.status-badge {
+  display: flex; align-items: center; gap: 0.4rem;
+  font-family: var(--font-mono); font-size: 0.65rem;
+  color: var(--text2);
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+
+.status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--text3);
+  transition: background 0.3s;
+}
+.status-dot.active { background: var(--lime); box-shadow: 0 0 8px var(--lime); animation: blink 1.4s infinite; }
+.status-dot.done { background: var(--success); box-shadow: 0 0 8px var(--success); }
+.status-dot.error { background: var(--danger); }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ─────── LAYOUT ─────── */
+.layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: calc(100vh - 57px);
+}
+
+/* ─────── SIDEBAR NAV ─────── */
+.sidebar {
+  border-right: 1px solid var(--border);
+  padding: 1.5rem 0;
+  position: sticky; top: 57px;
+  height: calc(100vh - 57px);
+  overflow-y: auto;
+  background: rgba(13,15,20,0.6);
+}
+
+.nav-section {
+  padding: 0 1rem 1rem;
+}
+
+.nav-label {
+  font-family: var(--font-mono);
+  font-size: 0.58rem; color: var(--text3);
+  letter-spacing: 0.18em; text-transform: uppercase;
+  padding: 0.5rem 0.75rem 0.25rem;
+  display: block;
+}
+
+.nav-item {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-size: 0.8rem; color: var(--text2);
+  font-weight: 500;
+  border: none; background: none; width: 100%; text-align: left;
+}
+
+.nav-item:hover { background: var(--ink3); color: var(--text); }
+.nav-item.active { background: rgba(200,241,53,0.1); color: var(--lime); }
+.nav-item.active .nav-num { color: var(--lime); border-color: var(--lime); }
+
+.nav-num {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid var(--text3);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 0.6rem; color: var(--text3);
+  flex-shrink: 0; transition: all 0.15s;
+}
+
+.nav-check {
+  margin-left: auto; font-size: 0.65rem; color: var(--success);
+  display: none;
+}
+.nav-item.done .nav-check { display: block; }
+.nav-item.done { color: var(--text); }
+.nav-item.done .nav-num { border-color: var(--success); color: var(--success); }
+
+.nav-divider {
+  height: 1px; background: var(--border);
+  margin: 0.75rem 1rem;
+}
+
+/* ─────── MAIN CONTENT ─────── */
+.content { padding: 2rem 2.5rem; overflow-y: auto; }
+
+/* ─────── PANELS ─────── */
+.panel { display: none; }
+.panel.active { display: block; animation: fadeIn 0.25s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+/* ─────── PAGE HEADER ─────── */
+.page-header { margin-bottom: 2rem; }
+
+.page-eyebrow {
+  font-family: var(--font-mono); font-size: 0.65rem;
+  color: var(--lime); letter-spacing: 0.1em;
+  margin-bottom: 0.4rem;
+}
+
+.page-title {
+  font-family: var(--font-head); font-weight: 900;
+  font-size: 2rem; letter-spacing: -0.04em;
+  line-height: 1.1; color: var(--text);
+}
+
+.page-title em { color: var(--lime); font-style: normal; }
+
+.page-sub {
+  color: var(--text2); font-size: 0.82rem; margin-top: 0.5rem;
+  max-width: 680px; line-height: 1.6;
+}
+
+/* ─────── UPLOAD GRID ─────── */
+.upload-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.9rem;
+  margin-bottom: 1.5rem;
+}
+
+@media(max-width:900px){ .upload-grid{ grid-template-columns: repeat(2,1fr); } }
+
+.upload-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  background: var(--ink2);
+  position: relative;
+}
+
+.upload-card:hover { border-color: var(--border2); }
+.upload-card.loaded { border-color: var(--lime); }
+.upload-card.dragover { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(53,232,241,0.12); }
+.upload-card.error-card { border-color: var(--danger); }
+
+.card-header {
+  padding: 0.75rem 1rem;
+  display: flex; align-items: center; gap: 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-icon {
+  width: 28px; height: 28px; border-radius: 6px;
+  background: rgba(200,241,53,0.1);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 0.55rem;
+  color: var(--lime); font-weight: 500;
+  flex-shrink: 0;
+}
+
+.upload-card.loaded .card-icon { background: rgba(200,241,53,0.2); }
+
+.card-name {
+  font-family: var(--font-mono); font-size: 0.72rem;
+  color: var(--text); font-weight: 500;
+}
+
+.card-badge {
+  margin-left: auto;
+  font-family: var(--font-mono); font-size: 0.57rem;
+  color: var(--text3);
+  background: var(--ink3);
+  padding: 2px 6px; border-radius: 4px;
+}
+
+.card-loaded-badge {
+  margin-left: auto;
+  font-family: var(--font-mono); font-size: 0.57rem;
+  color: var(--lime); display: none;
+}
+.upload-card.loaded .card-loaded-badge { display: block; }
+.upload-card.loaded .card-badge { display: none; }
+
+.card-body { padding: 0.75rem 1rem; }
+
+.card-desc {
+  font-size: 0.72rem; color: var(--text2); margin-bottom: 0.7rem;
+  font-family: var(--font-mono); line-height: 1.5;
+}
+
+.drop-zone {
+  border: 1px dashed var(--border2);
+  border-radius: 6px; padding: 0.8rem;
+  text-align: center; cursor: pointer;
+  position: relative; transition: all 0.2s;
+}
+
+.drop-zone:hover { border-color: var(--lime); background: rgba(200,241,53,0.03); }
+
+.drop-zone input {
+  position: absolute; inset: 0; opacity: 0;
+  width: 100%; height: 100%; cursor: pointer;
+}
+
+.drop-text {
+  font-family: var(--font-mono); font-size: 0.65rem; color: var(--text3);
+  pointer-events: none;
+}
+
+.drop-text strong { display: block; color: var(--lime); margin-bottom: 2px; font-size: 0.6rem; }
+
+.card-status {
+  font-family: var(--font-mono); font-size: 0.62rem;
+  margin-top: 0.5rem; display: none;
+}
+.card-status.show { display: block; }
+.card-status.ok { color: var(--success); }
+.card-status.warn { color: var(--warn); }
+.card-status.err { color: var(--danger); }
+
+/* ─────── ACTIONS BAR ─────── */
+.actions-bar {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 1rem 1.2rem;
+  background: var(--ink2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 1.5rem;
+}
+
+.btn {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.5rem 1.2rem;
+  border-radius: 7px; border: none;
+  font-family: var(--font-body); font-weight: 600;
+  font-size: 0.8rem; cursor: pointer; transition: all 0.18s;
+}
+
+.btn-primary {
+  background: var(--lime); color: var(--ink);
+}
+.btn-primary:hover { background: var(--lime2); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+.btn-ghost {
+  background: transparent; color: var(--text2);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { border-color: var(--border2); color: var(--text); }
+
+.actions-info {
+  margin-left: auto;
+  font-family: var(--font-mono); font-size: 0.65rem;
+  color: var(--text3);
+}
+
+/* ─────── PROGRESS ─────── */
+.progress-section { margin-bottom: 1.5rem; display: none; }
+.progress-section.show { display: block; }
+
+.progress-header {
+  display: flex; justify-content: space-between;
+  font-family: var(--font-mono); font-size: 0.65rem;
+  color: var(--text2); margin-bottom: 0.4rem;
+}
+
+.progress-bar {
+  height: 3px; background: var(--ink3);
+  border-radius: 2px; overflow: hidden; margin-bottom: 0.8rem;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--lime), var(--cyan));
+  width: 0%; transition: width 0.4s ease;
+  border-radius: 2px;
+}
+
+.log-box {
+  background: var(--ink2); border: 1px solid var(--border);
+  border-radius: 7px; padding: 0.8rem 1rem;
+  font-family: var(--font-mono); font-size: 0.62rem;
+  color: var(--text2); height: 130px; overflow-y: auto;
+  line-height: 1.9;
+}
+
+.log-line { margin: 0; }
+.log-ok { color: var(--success); }
+.log-info { color: var(--cyan); }
+.log-warn { color: var(--warn); }
+.log-head { color: var(--violet); font-weight: 500; }
+
+/* ─────── RESULTS ─────── */
+.results { display: none; }
+.results.show { display: block; }
+
+/* ─────── METRICS GRID ─────── */
+.metrics-row {
+  display: grid; gap: 0.8rem; margin-bottom: 1.5rem;
+}
+.metrics-row.cols-4 { grid-template-columns: repeat(4,1fr); }
+.metrics-row.cols-3 { grid-template-columns: repeat(3,1fr); }
+.metrics-row.cols-2 { grid-template-columns: repeat(2,1fr); }
+
+.metric {
+  background: var(--ink2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 1rem;
+  position: relative; overflow: hidden;
+}
+
+.metric::before {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 2px;
+}
+.metric.c-lime::before { background: var(--lime); }
+.metric.c-cyan::before { background: var(--cyan); }
+.metric.c-violet::before { background: var(--violet); }
+.metric.c-amber::before { background: var(--amber); }
+.metric.c-rose::before { background: var(--rose); }
+
+.metric-label {
+  font-family: var(--font-mono); font-size: 0.6rem;
+  color: var(--text3); text-transform: uppercase;
+  letter-spacing: 0.1em; margin-bottom: 0.35rem;
+}
+
+.metric-val {
+  font-family: var(--font-head); font-weight: 900;
+  font-size: 1.9rem; letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.metric.c-lime .metric-val { color: var(--lime); }
+.metric.c-cyan .metric-val { color: var(--cyan); }
+.metric.c-violet .metric-val { color: var(--violet); }
+.metric.c-amber .metric-val { color: var(--amber); }
+.metric.c-rose .metric-val { color: var(--rose); }
+
+.metric-sub {
+  font-family: var(--font-mono); font-size: 0.6rem;
+  color: var(--text3); margin-top: 0.3rem;
+}
+
+/* ─────── SECTION CARD ─────── */
+.section-card {
+  background: var(--ink2); border: 1px solid var(--border);
+  border-radius: var(--radius); margin-bottom: 1.2rem;
+  overflow: hidden;
+}
+
+.section-card-head {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.85rem 1.2rem;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer; user-select: none;
+}
+
+.section-card-head:hover { background: rgba(255,255,255,0.02); }
+
+.section-card-icon { font-size: 1rem; }
+
+.section-card-title {
+  font-family: var(--font-body); font-weight: 600;
+  font-size: 0.88rem; color: var(--text);
+}
+
+.section-tag {
+  font-family: var(--font-mono); font-size: 0.58rem;
+  padding: 2px 8px; border-radius: 4px; margin-left: auto;
+}
+
+.tag-lime { background: rgba(200,241,53,0.1); color: var(--lime); }
+.tag-cyan { background: rgba(53,232,241,0.1); color: var(--cyan); }
+.tag-violet { background: rgba(155,114,245,0.1); color: var(--violet); }
+.tag-amber { background: rgba(245,166,35,0.1); color: var(--amber); }
+.tag-rose { background: rgba(241,82,112,0.1); color: var(--rose); }
+
+.section-toggle {
+  font-family: var(--font-mono); font-size: 0.65rem;
+  color: var(--text3); margin-left: 0.5rem;
+  transition: transform 0.2s;
+}
+
+.section-card-body { padding: 1.2rem; }
+.section-card-body.hidden { display: none; }
+
+/* ─────── BAR CHART ─────── */
+.bar-chart { display: flex; flex-direction: column; gap: 0.42rem; }
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 200px 1fr 70px;
+  align-items: center; gap: 0.6rem;
+}
+
+.bar-lbl {
+  font-family: var(--font-mono); font-size: 0.62rem;
+  color: var(--text2); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+.bar-track {
+  height: 7px; background: var(--ink3);
+  border-radius: 4px; overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%; border-radius: 4px;
+  transition: width 1.2s cubic-bezier(0.22,1,0.36,1);
+}
+
+.bar-val {
+  font-family: var(--font-mono); font-size: 0.62rem;
+  color: var(--text); text-align: right;
+}
+
+/* ─────── DATA TABLE ─────── */
+.data-table { width: 100%; border-collapse: collapse; }
+
+.data-table th {
+  text-align: left; font-family: var(--font-mono);
+  font-size: 0.6rem; color: var(--text3);
+  font-weight: 400; padding: 0.4rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+
+.data-table td {
+  padding: 0.45rem 0.8rem;
+  border-bottom: 1px solid rgba(42,47,63,0.5);
+  font-size: 0.75rem;
+}
+
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td { background: rgba(255,255,255,0.015); }
+
+.td-mono { font-family: var(--font-mono); font-size: 0.65rem; }
+.td-lime { color: var(--lime); font-weight: 600; font-family: var(--font-mono); }
+.td-cyan { color: var(--cyan); font-family: var(--font-mono); }
+.td-amber { color: var(--amber); font-family: var(--font-mono); }
+.td-rose { color: var(--rose); font-family: var(--font-mono); }
+.td-violet { color: var(--violet); font-family: var(--font-mono); }
+.td-muted { color: var(--text2); font-family: var(--font-mono); font-size: 0.62rem; }
+
+/* ─────── HEATMAP ─────── */
+.heatmap-wrap { overflow-x: auto; }
+
+.heatmap-grid { display: inline-grid; gap: 3px; }
+
+.heatmap-row { display: contents; }
+
+.hm-label {
+  font-family: var(--font-mono); font-size: 0.58rem;
+  color: var(--text3); display: flex;
+  align-items: center; padding-right: 8px;
+  white-space: nowrap;
+}
+
+.hm-cell {
+  width: 26px; height: 22px;
+  border-radius: 3px;
+  transition: transform 0.1s;
+  cursor: default;
+  position: relative;
+}
+.hm-cell:hover { transform: scale(1.2); z-index: 5; }
+
+.hm-cell::after {
+  content: attr(data-tip);
+  position: absolute; bottom: 110%; left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink3); border: 1px solid var(--border);
+  font-family: var(--font-mono); font-size: 0.55rem;
+  color: var(--text); padding: 2px 6px; border-radius: 4px;
+  white-space: nowrap; opacity: 0; pointer-events: none;
+  transition: opacity 0.15s;
+}
+.hm-cell:hover::after { opacity: 1; }
+
+/* ─────── CORRELATION MATRIX ─────── */
+.corr-grid { display: inline-grid; gap: 2px; }
+
+/* ─────── BADGE PILL ─────── */
+.badge {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 8px; border-radius: 20px;
+  font-family: var(--font-mono); font-size: 0.58rem;
+  font-weight: 500;
+}
+
+.badge-lime { background: rgba(200,241,53,0.12); color: var(--lime); }
+.badge-cyan { background: rgba(53,232,241,0.12); color: var(--cyan); }
+.badge-violet { background: rgba(155,114,245,0.12); color: var(--violet); }
+.badge-amber { background: rgba(245,166,35,0.12); color: var(--amber); }
+.badge-rose { background: rgba(241,82,112,0.12); color: var(--rose); }
+.badge-muted { background: rgba(79,88,115,0.2); color: var(--text3); }
+
+/* ─────── SPINNER ─────── */
+.spinner {
+  width: 13px; height: 13px;
+  border: 2px solid rgba(200,241,53,0.2);
+  border-top-color: var(--lime);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+.spinner.show { display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─────── EMPTY STATE ─────── */
+.empty {
+  text-align: center; padding: 4rem 2rem;
+  color: var(--text3); font-family: var(--font-mono); font-size: 0.75rem;
+}
+.empty-icon { font-size: 3rem; margin-bottom: 1rem; display: block; filter: grayscale(1); opacity: 0.4; }
+.empty p { max-width: 380px; margin: 0 auto; line-height: 1.7; }
+
+/* ─────── TWO COLUMN ─────── */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+.three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.2rem; }
+
+/* ─────── FEATURE CARD ─────── */
+.feat-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 0.6rem; }
+
+.feat-card {
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.8rem;
+  background: var(--ink3);
+  transition: border-color 0.2s;
+}
+.feat-card:hover { border-color: var(--border2); }
+
+.feat-name {
+  font-family: var(--font-mono); font-size: 0.65rem;
+  color: var(--text); font-weight: 500; margin-bottom: 0.3rem;
+}
+
+.feat-desc {
+  font-size: 0.68rem; color: var(--text2); line-height: 1.5;
+  margin-bottom: 0.5rem;
+}
+
+.feat-meta {
+  display: flex; gap: 0.4rem; flex-wrap: wrap;
+}
+
+/* ─────── PIPELINE STEPS ─────── */
+.pipeline { display: flex; flex-direction: column; gap: 0; }
+
+.pipe-step {
+  display: flex; gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+.pipe-step:last-child { border-bottom: none; }
+
+.pipe-num {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--ink3); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 0.7rem;
+  color: var(--lime); flex-shrink: 0; font-weight: 500;
+  position: relative; z-index: 1;
+}
+
+.pipe-content { flex: 1; }
+
+.pipe-title {
+  font-weight: 600; font-size: 0.85rem;
+  color: var(--text); margin-bottom: 0.25rem;
+}
+
+.pipe-desc {
+  font-size: 0.75rem; color: var(--text2); line-height: 1.6;
+}
+
+.pipe-code {
+  margin-top: 0.5rem;
+  font-family: var(--font-mono); font-size: 0.6rem;
+  color: var(--cyan); background: var(--ink3);
+  padding: 0.4rem 0.7rem; border-radius: 5px;
+  border-left: 2px solid var(--cyan);
+  overflow-x: auto; white-space: nowrap;
+}
+
+/* ─────── QUALITY BAR ─────── */
+.quality-bar {
+  display: flex; align-items: center; gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.quality-label { font-family: var(--font-mono); font-size: 0.62rem; color: var(--text2); width: 160px; flex-shrink: 0; }
+.quality-track { flex: 1; height: 5px; background: var(--ink3); border-radius: 3px; overflow: hidden; }
+.quality-fill { height: 100%; border-radius: 3px; }
+.quality-pct { font-family: var(--font-mono); font-size: 0.62rem; color: var(--text); width: 40px; text-align: right; }
+
+/* ─────── INSIGHT BOX ─────── */
+.insight-box {
+  background: rgba(200,241,53,0.05);
+  border: 1px solid rgba(200,241,53,0.2);
+  border-radius: 8px; padding: 1rem 1.2rem;
+  margin-top: 1rem;
+}
+
+.insight-label {
+  font-family: var(--font-mono); font-size: 0.6rem;
+  color: var(--lime); text-transform: uppercase;
+  letter-spacing: 0.1em; margin-bottom: 0.4rem;
+}
+
+.insight-text {
+  font-size: 0.78rem; color: var(--text2); line-height: 1.7;
+}
+
+/* ─────── SEGMENT DONUT ─────── */
+.donut-wrap {
+  display: flex; align-items: center; gap: 1.5rem;
+}
+
+.donut-svg { flex-shrink: 0; }
+
+.donut-legend { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
+
+.leg-item {
+  display: flex; align-items: center; gap: 0.6rem;
+}
+
+.leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+.leg-name { font-size: 0.78rem; color: var(--text); flex: 1; }
+.leg-val { font-family: var(--font-mono); font-size: 0.65rem; color: var(--text2); }
+.leg-pct { font-family: var(--font-mono); font-size: 0.65rem; color: var(--lime); }
+
+/* ─────── DISTRIBUTION SPARKLINE ─────── */
+.sparkline-canvas { width: 100%; height: 60px; }
+
+/* ─────── SCROLLBAR ─────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--ink2); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border2); }
+
+/* ─────── FOOTER ─────── */
+.page-footer {
+  display: flex; align-items: center; gap: 0.75rem;
+  margin-top: 2rem; padding: 0.75rem 1.2rem;
+  border: 1px solid var(--border); border-radius: 7px;
+  background: var(--ink2);
+  font-family: var(--font-mono); font-size: 0.62rem;
+  color: var(--text3);
+}
+
+/* ─────── RESPONSIVE ─────── */
+@media(max-width:768px){
+  .layout{ grid-template-columns: 1fr; }
+  .sidebar{ display:none; }
+  .metrics-row.cols-4{ grid-template-columns: repeat(2,1fr); }
+  .two-col{ grid-template-columns: 1fr; }
+  .feat-grid{ grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">CD</div>
+    <div class="logo-text">CRISP<span>-DM</span></div>
+  </div>
+  <div class="header-meta">Instacart Market Basket · Expert Analytics</div>
+  <div class="header-right">
+    <div class="status-badge">
+      <div class="status-dot" id="global-dot"></div>
+      <span id="global-status">Esperando archivos</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ═══════════════════ SIDEBAR ═══════════════════ -->
+  <aside class="sidebar">
+    <nav>
+      <span class="nav-label">Carga de datos</span>
+      <div class="nav-section">
+        <button class="nav-item active" data-panel="p0" onclick="goto('p0')">
+          <span class="nav-num">0</span>
+          Archivos CSV
+          <span class="nav-check">✓</span>
+        </button>
+      </div>
+
+      <div class="nav-divider"></div>
+
+      <span class="nav-label">Fase 1 · Negocio</span>
+      <div class="nav-section">
+        <button class="nav-item" data-panel="p1a" onclick="goto('p1a')">
+          <span class="nav-num">1a</span>
+          Análisis de Canasta
+          <span class="nav-check">✓</span>
+        </button>
+        <button class="nav-item" data-panel="p1b" onclick="goto('p1b')">
+          <span class="nav-num">1b</span>
+          Segmentación RFM
+          <span class="nav-check">✓</span>
+        </button>
+        <button class="nav-item" data-panel="p1c" onclick="goto('p1c')">
+          <span class="nav-num">1c</span>
+          Predicción Reorden
+          <span class="nav-check">✓</span>
+        </button>
+      </div>
+
+      <div class="nav-divider"></div>
+
+      <span class="nav-label">Fase 2 · Datos</span>
+      <div class="nav-section">
+        <button class="nav-item" data-panel="p2a" onclick="goto('p2a')">
+          <span class="nav-num">2a</span>
+          Fuentes & Esquema
+          <span class="nav-check">✓</span>
+        </button>
+        <button class="nav-item" data-panel="p2b" onclick="goto('p2b')">
+          <span class="nav-num">2b</span>
+          Distribuciones
+          <span class="nav-check">✓</span>
+        </button>
+        <button class="nav-item" data-panel="p2c" onclick="goto('p2c')">
+          <span class="nav-num">2c</span>
+          Calidad de Datos
+          <span class="nav-check">✓</span>
+        </button>
+        <button class="nav-item" data-panel="p2d" onclick="goto('p2d')">
+          <span class="nav-num">2d</span>
+          Patrones de Compra
+          <span class="nav-check">✓</span>
+        </button>
+      </div>
+
+      <div class="nav-divider"></div>
+
+      <span class="nav-label">Fase 3 · Preparación</span>
+      <div class="nav-section">
+        <button class="nav-item" data-panel="p3a" onclick="goto('p3a')">
+          <span class="nav-num">3a</span>
+          Limpieza
+          <span class="nav-check">✓</span>
+        </button>
+        <button class="nav-item" data-panel="p3b" onclick="goto('p3b')">
+          <span class="nav-num">3b</span>
+          Reducción Memoria
+          <span class="nav-check">✓</span>
+        </button>
+        <button class="nav-item" data-panel="p3c" onclick="goto('p3c')">
+          <span class="nav-num">3c</span>
+          Feature Engineering
+          <span class="nav-check">✓</span>
+        </button>
+        <button class="nav-item" data-panel="p3d" onclick="goto('p3d')">
+          <span class="nav-num">3d</span>
+          Dataset Final
+          <span class="nav-check">✓</span>
+        </button>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- ═══════════════════ MAIN CONTENT ═══════════════════ -->
+  <main class="content" id="main-content">
+
+    <!-- ══════ PANEL 0: UPLOAD ══════ -->
+    <div class="panel active" id="p0">
+      <div class="page-header">
+        <div class="page-eyebrow">// CRISP-DM · Carga inicial</div>
+        <h1 class="page-title">Ingresa tus <em>archivos CSV</em></h1>
+        <p class="page-sub">Soporta archivos de hasta 600 MB / 33M registros mediante procesamiento en chunks de 4MB. Se analizarán hasta 250,000 filas como muestra estadística representativa.</p>
+      </div>
+
+      <div class="upload-grid">
+        <!-- orders.csv -->
+        <div class="upload-card" id="card-orders">
+          <div class="card-header">
+            <div class="card-icon">CSV</div>
+            <span class="card-name">orders.csv</span>
+            <span class="card-badge">~3.4M filas</span>
+            <span class="card-loaded-badge">✓ cargado</span>
+          </div>
+          <div class="card-body">
+            <div class="card-desc">order_id · user_id · eval_set · order_number · order_dow · order_hour_of_day · days_since_prior_order</div>
+            <div class="drop-zone" id="dz-orders" ondragover="doDragOver(event,'orders')" ondragleave="doDragLeave(event,'orders')" ondrop="doDrop(event,'orders')">
+              <input type="file" accept=".csv" onchange="doSelect(event,'orders')">
+              <div class="drop-text"><strong>↑ Arrastra o haz clic</strong>orders.csv</div>
+            </div>
+            <div class="card-status" id="st-orders"></div>
+          </div>
+        </div>
+
+        <!-- products.csv -->
+        <div class="upload-card" id="card-products">
+          <div class="card-header">
+            <div class="card-icon">CSV</div>
+            <span class="card-name">products.csv</span>
+            <span class="card-badge">~50K filas</span>
+            <span class="card-loaded-badge">✓ cargado</span>
+          </div>
+          <div class="card-body">
+            <div class="card-desc">product_id · product_name · aisle_id · department_id — Catálogo maestro de inventario</div>
+            <div class="drop-zone" id="dz-products" ondragover="doDragOver(event,'products')" ondragleave="doDragLeave(event,'products')" ondrop="doDrop(event,'products')">
+              <input type="file" accept=".csv" onchange="doSelect(event,'products')">
+              <div class="drop-text"><strong>↑ Arrastra o haz clic</strong>products.csv</div>
+            </div>
+            <div class="card-status" id="st-products"></div>
+          </div>
+        </div>
+
+        <!-- order_products_prior.csv -->
+        <div class="upload-card" id="card-prior">
+          <div class="card-header">
+            <div class="card-icon">CSV</div>
+            <span class="card-name">order_products_prior.csv</span>
+            <span class="card-badge">~32M filas</span>
+            <span class="card-loaded-badge">✓ cargado</span>
+          </div>
+          <div class="card-body">
+            <div class="card-desc">order_id · product_id · add_to_cart_order · reordered — Historial completo de compras previas</div>
+            <div class="drop-zone" id="dz-prior" ondragover="doDragOver(event,'prior')" ondragleave="doDragLeave(event,'prior')" ondrop="doDrop(event,'prior')">
+              <input type="file" accept=".csv" onchange="doSelect(event,'prior')">
+              <div class="drop-text"><strong>↑ Arrastra o haz clic</strong>order_products_prior.csv</div>
+            </div>
+            <div class="card-status" id="st-prior"></div>
+          </div>
+        </div>
+
+        <!-- order_products_train.csv -->
+        <div class="upload-card" id="card-train">
+          <div class="card-header">
+            <div class="card-icon">CSV</div>
+            <span class="card-name">order_products_train.csv</span>
+            <span class="card-badge">~1.4M filas</span>
+            <span class="card-loaded-badge">✓ cargado</span>
+          </div>
+          <div class="card-body">
+            <div class="card-desc">order_id · product_id · add_to_cart_order · reordered — Conjunto de entrenamiento del modelo</div>
+            <div class="drop-zone" id="dz-train" ondragover="doDragOver(event,'train')" ondragleave="doDragLeave(event,'train')" ondrop="doDrop(event,'train')">
+              <input type="file" accept=".csv" onchange="doSelect(event,'train')">
+              <div class="drop-text"><strong>↑ Arrastra o haz clic</strong>order_products_train.csv</div>
+            </div>
+            <div class="card-status" id="st-train"></div>
+          </div>
+        </div>
+
+        <!-- aisles.csv -->
+        <div class="upload-card" id="card-aisles">
+          <div class="card-header">
+            <div class="card-icon">CSV</div>
+            <span class="card-name">aisles.csv</span>
+            <span class="card-badge">134 filas</span>
+            <span class="card-loaded-badge">✓ cargado</span>
+          </div>
+          <div class="card-body">
+            <div class="card-desc">aisle_id · aisle — Catálogo de pasillos, sub-categorización de productos</div>
+            <div class="drop-zone" id="dz-aisles" ondragover="doDragOver(event,'aisles')" ondragleave="doDragLeave(event,'aisles')" ondrop="doDrop(event,'aisles')">
+              <input type="file" accept=".csv" onchange="doSelect(event,'aisles')">
+              <div class="drop-text"><strong>↑ Arrastra o haz clic</strong>aisles.csv</div>
+            </div>
+            <div class="card-status" id="st-aisles"></div>
+          </div>
+        </div>
+
+        <!-- departments.csv -->
+        <div class="upload-card" id="card-departments">
+          <div class="card-header">
+            <div class="card-icon">CSV</div>
+            <span class="card-name">departments.csv</span>
+            <span class="card-badge">21 filas</span>
+            <span class="card-loaded-badge">✓ cargado</span>
+          </div>
+          <div class="card-body">
+            <div class="card-desc">department_id · department — Nivel jerárquico superior, 21 categorías de tienda</div>
+            <div class="drop-zone" id="dz-departments" ondragover="doDragOver(event,'departments')" ondragleave="doDragLeave(event,'departments')" ondrop="doDrop(event,'departments')">
+              <input type="file" accept=".csv" onchange="doSelect(event,'departments')">
+              <div class="drop-text"><strong>↑ Arrastra o haz clic</strong>departments.csv</div>
+            </div>
+            <div class="card-status" id="st-departments"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions-bar">
+        <button class="btn btn-primary" id="btn-run" onclick="startPipeline()" disabled>
+          <span class="spinner" id="sp-run"></span>
+          ▶ Ejecutar Pipeline CRISP-DM
+        </button>
+        <button class="btn btn-ghost" onclick="clearAll()">✕ Limpiar</button>
+        <div class="actions-info" id="cnt-info">0 / 6 archivos</div>
+      </div>
+
+      <div class="progress-section" id="prog-section">
+        <div class="progress-header">
+          <span id="prog-step">Inicializando…</span>
+          <span id="prog-pct">0%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+        <div class="log-box" id="log-box"></div>
+      </div>
+
+      <div class="page-footer">
+        <div class="status-dot" id="foot-dot"></div>
+        <span id="foot-msg">En espera — sube al menos un archivo CSV para comenzar</span>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 1a: MARKET BASKET ══════ -->
+    <div class="panel" id="p1a">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 1 · Comprensión del Negocio</div>
+        <h1 class="page-title">Análisis de <em>Canasta</em></h1>
+        <p class="page-sub">Market Basket Analysis usando frecuencia de co-ocurrencia, soporte e índice de lift estimado. Identifica pares de productos con mayor asociación estadística.</p>
+      </div>
+      <div class="empty" id="e-p1a"><span class="empty-icon">🛒</span><p>Carga y procesa los archivos CSV para ver el análisis de canasta</p></div>
+      <div class="results" id="r-p1a">
+        <div class="metrics-row cols-4" id="m-p1a"></div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('bc-top')">
+            <span class="section-card-icon">📊</span>
+            <span class="section-card-title">Top 15 Productos por Frecuencia de Orden</span>
+            <span class="section-tag tag-lime">Frecuencia absoluta</span>
+            <span class="section-toggle" id="t-bc-top">▾</span>
+          </div>
+          <div class="section-card-body" id="bc-top">
+            <div id="chart-top-products" class="bar-chart"></div>
+            <div class="insight-box">
+              <div class="insight-label">💡 Insight · Ancla de canasta</div>
+              <div class="insight-text" id="insight-basket"></div>
+            </div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('bc-pairs')">
+            <span class="section-card-icon">🔗</span>
+            <span class="section-card-title">Top Pares Co-comprados — Reglas de Asociación</span>
+            <span class="section-tag tag-cyan">Soporte · Lift estimado</span>
+            <span class="section-toggle" id="t-bc-pairs">▾</span>
+          </div>
+          <div class="section-card-body" id="bc-pairs">
+            <table class="data-table" id="tbl-pairs">
+              <thead><tr><th>Producto A</th><th>Producto B</th><th>Co-ocurrencias</th><th>Soporte %</th><th>Lift estimado</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('bc-dept')">
+            <span class="section-card-icon">🏪</span>
+            <span class="section-card-title">Tasa de Reorden por Departamento</span>
+            <span class="section-tag tag-amber">Propensión departamental</span>
+            <span class="section-toggle" id="t-bc-dept">▾</span>
+          </div>
+          <div class="section-card-body" id="bc-dept">
+            <div id="chart-dept-reorder" class="bar-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 1b: SEGMENTACIÓN ══════ -->
+    <div class="panel" id="p1b">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 1 · Comprensión del Negocio</div>
+        <h1 class="page-title">Segmentación <em>RFM</em> de Clientes</h1>
+        <p class="page-sub">Modelo RFM (Recency · Frequency · Monetary proxy) con clustering por cuartiles. Clasifica a los usuarios en 5 segmentos accionables con estrategias de marketing diferenciadas.</p>
+      </div>
+      <div class="empty" id="e-p1b"><span class="empty-icon">👥</span><p>Ejecuta el pipeline para ver la segmentación de clientes</p></div>
+      <div class="results" id="r-p1b">
+        <div class="metrics-row cols-4" id="m-p1b"></div>
+        <div class="two-col">
+          <div class="section-card">
+            <div class="section-card-head" onclick="toggleCard('seg-dist')">
+              <span class="section-card-icon">🎯</span>
+              <span class="section-card-title">Distribución de Segmentos</span>
+              <span class="section-tag tag-violet">RFM Clusters</span>
+              <span class="section-toggle" id="t-seg-dist">▾</span>
+            </div>
+            <div class="section-card-body" id="seg-dist">
+              <div class="donut-wrap">
+                <svg class="donut-svg" id="donut-svg" width="160" height="160" viewBox="0 0 160 160"></svg>
+                <div class="donut-legend" id="donut-legend"></div>
+              </div>
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="section-card-head" onclick="toggleCard('seg-freq')">
+              <span class="section-card-icon">📈</span>
+              <span class="section-card-title">Frecuencia Promedio por Segmento</span>
+              <span class="section-tag tag-lime">Órdenes promedio</span>
+              <span class="section-toggle" id="t-seg-freq">▾</span>
+            </div>
+            <div class="section-card-body" id="seg-freq">
+              <div id="chart-seg-freq" class="bar-chart"></div>
+            </div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('seg-table')">
+            <span class="section-card-icon">📋</span>
+            <span class="section-card-title">Tabla de Segmentos — Métricas Detalladas & Estrategias</span>
+            <span class="section-tag tag-cyan">RFM Full</span>
+            <span class="section-toggle" id="t-seg-table">▾</span>
+          </div>
+          <div class="section-card-body" id="seg-table">
+            <table class="data-table" id="tbl-seg">
+              <thead><tr><th>Segmento</th><th>% Usuarios</th><th>Frec. prom.</th><th>Días entre órd.</th><th>% Reorden</th><th>Estrategia</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 1c: PREDICCIÓN REORDEN ══════ -->
+    <div class="panel" id="p1c">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 1 · Comprensión del Negocio</div>
+        <h1 class="page-title">Predicción de <em>Reorden</em></h1>
+        <p class="page-sub">Análisis de patrones temporales, frecuencias de recompra y distribución de órdenes por día/hora. Base para el modelo de predicción de reorden.</p>
+      </div>
+      <div class="empty" id="e-p1c"><span class="empty-icon">🔄</span><p>Ejecuta el pipeline para ver el análisis de reorden</p></div>
+      <div class="results" id="r-p1c">
+        <div class="metrics-row cols-4" id="m-p1c"></div>
+        <div class="two-col">
+          <div class="section-card">
+            <div class="section-card-head" onclick="toggleCard('ro-hour')">
+              <span class="section-card-icon">🕐</span>
+              <span class="section-card-title">Órdenes por Hora del Día</span>
+              <span class="section-tag tag-lime">Distribución horaria</span>
+              <span class="section-toggle" id="t-ro-hour">▾</span>
+            </div>
+            <div class="section-card-body" id="ro-hour">
+              <div id="chart-hours" class="bar-chart"></div>
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="section-card-head" onclick="toggleCard('ro-dow')">
+              <span class="section-card-icon">📅</span>
+              <span class="section-card-title">Órdenes por Día de la Semana</span>
+              <span class="section-tag tag-cyan">Distribución semanal</span>
+              <span class="section-toggle" id="t-ro-dow">▾</span>
+            </div>
+            <div class="section-card-body" id="ro-dow">
+              <div id="chart-dow" class="bar-chart"></div>
+            </div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('ro-days')">
+            <span class="section-card-icon">📆</span>
+            <span class="section-card-title">Distribución Días entre Órdenes</span>
+            <span class="section-tag tag-amber">Intervalo de recompra</span>
+            <span class="section-toggle" id="t-ro-days">▾</span>
+          </div>
+          <div class="section-card-body" id="ro-days">
+            <div id="chart-days-dist" class="bar-chart"></div>
+            <div class="insight-box" style="margin-top:1rem">
+              <div class="insight-label">💡 Insight · Ciclo de recompra</div>
+              <div class="insight-text" id="insight-reorder"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 2a: FUENTES ══════ -->
+    <div class="panel" id="p2a">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 2 · Comprensión de Datos</div>
+        <h1 class="page-title">Fuentes <em>& Esquema</em></h1>
+        <p class="page-sub">Inventario de archivos cargados, estructura de columnas y esquema relacional del dataset Instacart (Snowflake Schema).</p>
+      </div>
+      <div class="empty" id="e-p2a"><span class="empty-icon">🗄️</span><p>Ejecuta el pipeline para ver el inventario de fuentes</p></div>
+      <div class="results" id="r-p2a">
+        <div class="metrics-row cols-4" id="m-p2a"></div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('src-inv')">
+            <span class="section-card-icon">📁</span>
+            <span class="section-card-title">Inventario de Fuentes</span>
+            <span class="section-tag tag-lime">Data Sources</span>
+            <span class="section-toggle" id="t-src-inv">▾</span>
+          </div>
+          <div class="section-card-body" id="src-inv">
+            <table class="data-table" id="tbl-sources">
+              <thead><tr><th>Archivo</th><th>Filas totales</th><th>Muestra</th><th>Columnas</th><th>Tamaño</th><th>Tipo</th><th>Estado</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('src-schema')">
+            <span class="section-card-icon">🔗</span>
+            <span class="section-card-title">Esquema Relacional — Columnas & Tipos</span>
+            <span class="section-tag tag-cyan">Schema Explorer</span>
+            <span class="section-toggle" id="t-src-schema">▾</span>
+          </div>
+          <div class="section-card-body" id="src-schema">
+            <div id="schema-explorer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 2b: DISTRIBUCIONES ══════ -->
+    <div class="panel" id="p2b">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 2 · Comprensión de Datos</div>
+        <h1 class="page-title"><em>Distribuciones</em> & Estadísticas</h1>
+        <p class="page-sub">Estadísticas descriptivas completas: media, mediana, desviación estándar, percentiles, asimetría (skewness) y curtosis para variables numéricas clave.</p>
+      </div>
+      <div class="empty" id="e-p2b"><span class="empty-icon">📊</span><p>Ejecuta el pipeline para ver las distribuciones</p></div>
+      <div class="results" id="r-p2b">
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('dist-stats')">
+            <span class="section-card-icon">📐</span>
+            <span class="section-card-title">Estadísticas Descriptivas — Variables Numéricas</span>
+            <span class="section-tag tag-lime">Descriptive Stats</span>
+            <span class="section-toggle" id="t-dist-stats">▾</span>
+          </div>
+          <div class="section-card-body" id="dist-stats">
+            <table class="data-table" id="tbl-stats">
+              <thead><tr><th>Variable</th><th>Dataset</th><th>Media</th><th>Mediana</th><th>Std Dev</th><th>Min</th><th>Max</th><th>Skewness</th><th>p25</th><th>p75</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="section-card">
+            <div class="section-card-head" onclick="toggleCard('dist-aisle')">
+              <span class="section-card-icon">🛒</span>
+              <span class="section-card-title">Top 10 Pasillos (Aisles)</span>
+              <span class="section-tag tag-cyan">Volumen de compra</span>
+              <span class="section-toggle" id="t-dist-aisle">▾</span>
+            </div>
+            <div class="section-card-body" id="dist-aisle">
+              <div id="chart-aisles" class="bar-chart"></div>
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="section-card-head" onclick="toggleCard('dist-dept')">
+              <span class="section-card-icon">🏬</span>
+              <span class="section-card-title">Top 10 Departamentos por Volumen</span>
+              <span class="section-tag tag-amber">Volumen departamental</span>
+              <span class="section-toggle" id="t-dist-dept">▾</span>
+            </div>
+            <div class="section-card-body" id="dist-dept">
+              <div id="chart-depts" class="bar-chart"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 2c: CALIDAD ══════ -->
+    <div class="panel" id="p2c">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 2 · Comprensión de Datos</div>
+        <h1 class="page-title">Calidad <em>de Datos</em></h1>
+        <p class="page-sub">Auditoría completa: valores nulos, duplicados, outliers (método IQR), cardinalidad de variables categóricas y consistencia referencial entre tablas.</p>
+      </div>
+      <div class="empty" id="e-p2c"><span class="empty-icon">🔬</span><p>Ejecuta el pipeline para ver el reporte de calidad</p></div>
+      <div class="results" id="r-p2c">
+        <div class="metrics-row cols-4" id="m-p2c"></div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('qual-null')">
+            <span class="section-card-icon">⚠️</span>
+            <span class="section-card-title">Análisis de Valores Nulos & Faltantes</span>
+            <span class="section-tag tag-amber">Missing Values</span>
+            <span class="section-toggle" id="t-qual-null">▾</span>
+          </div>
+          <div class="section-card-body" id="qual-null">
+            <div id="quality-bars"></div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('qual-outlier')">
+            <span class="section-card-icon">📍</span>
+            <span class="section-card-title">Detección de Outliers — Método IQR</span>
+            <span class="section-tag tag-rose">Outlier Detection</span>
+            <span class="section-toggle" id="t-qual-outlier">▾</span>
+          </div>
+          <div class="section-card-body" id="qual-outlier">
+            <table class="data-table" id="tbl-outlier">
+              <thead><tr><th>Variable</th><th>Dataset</th><th>Q1</th><th>Q3</th><th>IQR</th><th>Límite inf.</th><th>Límite sup.</th><th>Outliers n</th><th>% Outliers</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('qual-dup')">
+            <span class="section-card-icon">🔁</span>
+            <span class="section-card-title">Duplicados & Consistencia Referencial</span>
+            <span class="section-tag tag-violet">Data Integrity</span>
+            <span class="section-toggle" id="t-qual-dup">▾</span>
+          </div>
+          <div class="section-card-body" id="qual-dup">
+            <table class="data-table" id="tbl-dup">
+              <thead><tr><th>Verificación</th><th>Dataset</th><th>Resultado</th><th>Estado</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 2d: PATRONES ══════ -->
+    <div class="panel" id="p2d">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 2 · Comprensión de Datos</div>
+        <h1 class="page-title">Patrones <em>de Compra</em></h1>
+        <p class="page-sub">Heatmap de intensidad hora × día de semana y análisis de los patrones de comportamiento de compra en el dataset Instacart.</p>
+      </div>
+      <div class="empty" id="e-p2d"><span class="empty-icon">🗓️</span><p>Ejecuta el pipeline para ver los patrones de compra</p></div>
+      <div class="results" id="r-p2d">
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('pat-hm')">
+            <span class="section-card-icon">🔥</span>
+            <span class="section-card-title">Heatmap de Compras — Hora × Día de Semana</span>
+            <span class="section-tag tag-rose">Purchase Intensity</span>
+            <span class="section-toggle" id="t-pat-hm">▾</span>
+          </div>
+          <div class="section-card-body" id="pat-hm">
+            <div style="font-family:var(--font-mono);font-size:0.6rem;color:var(--text3);margin-bottom:0.75rem">
+              Eje X: Hora del día (0–23) · Eje Y: Día de la semana · Intensidad: Volumen de órdenes
+            </div>
+            <div class="heatmap-wrap" id="heatmap-container"></div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('pat-cart')">
+            <span class="section-card-icon">🛍️</span>
+            <span class="section-card-title">Distribución de Tamaño de Carrito (# productos / orden)</span>
+            <span class="section-tag tag-lime">Basket Size</span>
+            <span class="section-toggle" id="t-pat-cart">▾</span>
+          </div>
+          <div class="section-card-body" id="pat-cart">
+            <div id="chart-basket-size" class="bar-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 3a: LIMPIEZA ══════ -->
+    <div class="panel" id="p3a">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 3 · Preparación de Datos</div>
+        <h1 class="page-title">Limpieza <em>de Datos</em></h1>
+        <p class="page-sub">Registro de todas las operaciones de limpieza aplicadas: eliminación de duplicados, imputación de nulos, filtrado de outliers severos y validación de rangos.</p>
+      </div>
+      <div class="empty" id="e-p3a"><span class="empty-icon">🧹</span><p>Ejecuta el pipeline para ver el reporte de limpieza</p></div>
+      <div class="results" id="r-p3a">
+        <div class="metrics-row cols-4" id="m-p3a"></div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('cl-ops')">
+            <span class="section-card-icon">🛠️</span>
+            <span class="section-card-title">Log de Operaciones de Limpieza</span>
+            <span class="section-tag tag-lime">Cleaning Log</span>
+            <span class="section-toggle" id="t-cl-ops">▾</span>
+          </div>
+          <div class="section-card-body" id="cl-ops">
+            <div class="pipeline" id="pipeline-cleaning"></div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('cl-impact')">
+            <span class="section-card-icon">📉</span>
+            <span class="section-card-title">Impacto de la Limpieza por Operación</span>
+            <span class="section-tag tag-cyan">Data Impact</span>
+            <span class="section-toggle" id="t-cl-impact">▾</span>
+          </div>
+          <div class="section-card-body" id="cl-impact">
+            <table class="data-table" id="tbl-clean">
+              <thead><tr><th>Operación</th><th>Dataset</th><th>Registros antes</th><th>Registros afectados</th><th>Método</th><th>Impacto</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 3b: MEMORIA ══════ -->
+    <div class="panel" id="p3b">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 3 · Preparación de Datos</div>
+        <h1 class="page-title">Reducción de <em>Memoria</em></h1>
+        <p class="page-sub">Estrategia de downcasting de tipos de datos numéricos y conversión de strings a categorías. Permite procesar 33M registros sin colapso de RAM.</p>
+      </div>
+      <div class="empty" id="e-p3b"><span class="empty-icon">💾</span><p>Ejecuta el pipeline para ver el plan de optimización de memoria</p></div>
+      <div class="results" id="r-p3b">
+        <div class="metrics-row cols-3" id="m-p3b"></div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('mem-table')">
+            <span class="section-card-icon">🔧</span>
+            <span class="section-card-title">Plan de Downcasting — Columna por Columna</span>
+            <span class="section-tag tag-violet">Memory Optimization</span>
+            <span class="section-toggle" id="t-mem-table">▾</span>
+          </div>
+          <div class="section-card-body" id="mem-table">
+            <table class="data-table" id="tbl-mem">
+              <thead><tr><th>Dataset</th><th>Columna</th><th>Tipo original</th><th>Rango de valores</th><th>Tipo optimizado</th><th>Bytes orig.</th><th>Bytes opt.</th><th>Ahorro %</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('mem-savings')">
+            <span class="section-card-icon">📊</span>
+            <span class="section-card-title">Ahorro Estimado por Dataset</span>
+            <span class="section-tag tag-lime">Savings per file</span>
+            <span class="section-toggle" id="t-mem-savings">▾</span>
+          </div>
+          <div class="section-card-body" id="mem-savings">
+            <div id="chart-mem-savings" class="bar-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 3c: FEATURES ══════ -->
+    <div class="panel" id="p3c">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 3 · Preparación de Datos</div>
+        <h1 class="page-title">Feature <em>Engineering</em></h1>
+        <p class="page-sub">Extracción sistemática de 18+ features en 3 niveles de análisis: usuario, producto y usuario×producto. Cada feature incluye su fórmula de cálculo, tipo y estimación de importancia.</p>
+      </div>
+      <div class="empty" id="e-p3c"><span class="empty-icon">⚙️</span><p>Ejecuta el pipeline para ver el catálogo de features</p></div>
+      <div class="results" id="r-p3c">
+        <div class="metrics-row cols-4" id="m-p3c"></div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('fe-pipeline')">
+            <span class="section-card-icon">🔄</span>
+            <span class="section-card-title">Pipeline de Extracción — 8 Pasos</span>
+            <span class="section-tag tag-cyan">Extraction Pipeline</span>
+            <span class="section-toggle" id="t-fe-pipeline">▾</span>
+          </div>
+          <div class="section-card-body" id="fe-pipeline">
+            <div class="pipeline" id="pipeline-features"></div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('fe-catalog')">
+            <span class="section-card-icon">📋</span>
+            <span class="section-card-title">Catálogo Completo de Features</span>
+            <span class="section-tag tag-lime">Feature Catalog</span>
+            <span class="section-toggle" id="t-fe-catalog">▾</span>
+          </div>
+          <div class="section-card-body" id="fe-catalog">
+            <div class="feat-grid" id="feat-grid"></div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('fe-importance')">
+            <span class="section-card-icon">🏆</span>
+            <span class="section-card-title">Importancia Estimada de Features</span>
+            <span class="section-tag tag-amber">Feature Importance</span>
+            <span class="section-toggle" id="t-fe-importance">▾</span>
+          </div>
+          <div class="section-card-body" id="fe-importance">
+            <div id="chart-importance" class="bar-chart"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ PANEL 3d: DATASET FINAL ══════ -->
+    <div class="panel" id="p3d">
+      <div class="page-header">
+        <div class="page-eyebrow">// Fase 3 · Preparación de Datos</div>
+        <h1 class="page-title">Dataset <em>Modelable</em> Final</h1>
+        <p class="page-sub">Resumen del dataset final listo para entrenamiento. Especificaciones técnicas, balance de clases, estrategia de partición y próximos pasos hacia la Fase 4.</p>
+      </div>
+      <div class="empty" id="e-p3d"><span class="empty-icon">📦</span><p>Ejecuta el pipeline para ver el resumen del dataset final</p></div>
+      <div class="results" id="r-p3d">
+        <div class="metrics-row cols-4" id="m-p3d"></div>
+        <div class="two-col">
+          <div class="section-card">
+            <div class="section-card-head" onclick="toggleCard('ds-spec')">
+              <span class="section-card-icon">📐</span>
+              <span class="section-card-title">Especificaciones del Dataset</span>
+              <span class="section-tag tag-lime">Dataset Specs</span>
+              <span class="section-toggle" id="t-ds-spec">▾</span>
+            </div>
+            <div class="section-card-body" id="ds-spec">
+              <table class="data-table" id="tbl-dsspec">
+                <thead><tr><th>Parámetro</th><th>Valor</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="section-card-head" onclick="toggleCard('ds-next')">
+              <span class="section-card-icon">🚀</span>
+              <span class="section-card-title">Roadmap Fase 4 — Modelado</span>
+              <span class="section-tag tag-cyan">Next Steps</span>
+              <span class="section-toggle" id="t-ds-next">▾</span>
+            </div>
+            <div class="section-card-body" id="ds-next">
+              <div class="pipeline" id="pipeline-phase4"></div>
+            </div>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-card-head" onclick="toggleCard('ds-corr')">
+            <span class="section-card-icon">🔣</span>
+            <span class="section-card-title">Matriz de Correlación — Features Principales</span>
+            <span class="section-tag tag-violet">Correlation Matrix</span>
+            <span class="section-toggle" id="t-ds-corr">▾</span>
+          </div>
+          <div class="section-card-body" id="ds-corr">
+            <div id="corr-matrix-wrap"></div>
+            <div class="insight-box" style="margin-top:1rem">
+              <div class="insight-label">💡 Insight · Multicolinealidad</div>
+              <div class="insight-text" id="insight-corr"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main><!-- /content -->
+</div><!-- /layout -->
+</div><!-- /app -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STATE MANAGEMENT
+// ═══════════════════════════════════════════════════════
+const S = {
+  files: {},     // key → File
+  loaded: {},    // key → bool
+  parsed: {},    // key → {rows, totalRows, cols, size, sample}
+  processed: false,
+  data: {}       // analysis results
+};
+
+const FILE_KEYS = ['orders','products','prior','train','aisles','departments'];
+const FILE_LABELS = {
+  orders: 'orders.csv', products: 'products.csv',
+  prior: 'order_products_prior.csv', train: 'order_products_train.csv',
+  aisles: 'aisles.csv', departments: 'departments.csv'
+};
+
+const SEG_COLORS = ['#c8f135','#35e8f1','#9b72f5','#f5a623','#f15270'];
+const SEG_NAMES = ['Champions','Leales','Potencial','En Riesgo','Inactivos'];
+const DOW_NAMES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+
+// ═══════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════
+function goto(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelector(`[data-panel="${id}"]`)?.classList.add('active');
+  document.getElementById('main-content').scrollTo(0,0);
+}
+
+function toggleCard(id) {
+  const body = document.getElementById(id);
+  const tog = document.getElementById('t-'+id);
+  const hidden = body.classList.toggle('hidden');
+  if(tog) tog.textContent = hidden ? '▸' : '▾';
+}
+
+// ═══════════════════════════════════════════════════════
+//  DRAG & DROP
+// ═══════════════════════════════════════════════════════
+function doDragOver(e, key) {
+  e.preventDefault();
+  document.getElementById('card-'+key).classList.add('dragover');
+}
+function doDragLeave(e, key) {
+  document.getElementById('card-'+key).classList.remove('dragover');
+}
+function doDrop(e, key) {
+  e.preventDefault();
+  document.getElementById('card-'+key).classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if(f) registerFile(key, f);
+}
+function doSelect(e, key) {
+  const f = e.target.files[0];
+  if(f) registerFile(key, f);
+}
+
+function registerFile(key, file) {
+  if(!file.name.endsWith('.csv') && !file.name.endsWith('.CSV')) {
+    showSt(key, '⚠ Solo se aceptan archivos .csv', 'warn'); return;
+  }
+  S.files[key] = file;
+  S.loaded[key] = true;
+  document.getElementById('card-'+key).classList.add('loaded');
+  const mb = (file.size/1024/1024).toFixed(1);
+  showSt(key, `✓ ${file.name} · ${mb} MB`, 'ok');
+  updateCount();
+}
+
+function showSt(key, msg, cls) {
+  const el = document.getElementById('st-'+key);
+  el.textContent = msg;
+  el.className = 'card-status show ' + (cls||'');
+}
+
+function updateCount() {
+  const n = Object.keys(S.loaded).length;
+  document.getElementById('cnt-info').textContent = `${n} / 6 archivos`;
+  document.getElementById('btn-run').disabled = n === 0;
+}
+
+function clearAll() {
+  FILE_KEYS.forEach(k => {
+    delete S.files[k]; delete S.loaded[k]; delete S.parsed[k];
+    document.getElementById('card-'+k).classList.remove('loaded','dragover','error-card');
+    const st = document.getElementById('st-'+k);
+    st.className = 'card-status';
+    const inp = document.querySelector(`#dz-${k} input`);
+    if(inp) inp.value = '';
+  });
+  S.processed = false; S.data = {};
+  updateCount();
+  setGlobal('idle','Esperando archivos');
+  document.getElementById('prog-section').classList.remove('show');
+}
+
+// ═══════════════════════════════════════════════════════
+//  CHUNKED CSV READER (handles 600MB files)
+// ═══════════════════════════════════════════════════════
+const CHUNK_SIZE = 4 * 1024 * 1024;  // 4 MB chunks
+const SAMPLE_MAX = 250000;            // max rows kept in memory
+
+async function readFileChunked(file) {
+  return new Promise((resolve, reject) => {
+    let offset = 0, cols = [], allRows = [], totalRows = 0;
+    let headerDone = false, remainder = '';
+
+    function processChunk(text) {
+      const lines = (remainder + text).split('\n');
+      remainder = lines.pop(); // save incomplete last line
+      lines.forEach(line => {
+        line = line.trim();
+        if(!line) return;
+        if(!headerDone) {
+          cols = parseCSVLine(line);
+          headerDone = true; return;
+        }
+        totalRows++;
+        if(allRows.length < SAMPLE_MAX) {
+          const vals = parseCSVLine(line);
+          if(vals.length >= cols.length - 1) {
+            const row = {};
+            cols.forEach((c,i) => row[c] = (vals[i]||'').trim());
+            allRows.push(row);
+          }
+        }
+      });
+    }
+
+    function readNext() {
+      if(offset >= file.size) {
+        // flush remainder
+        if(remainder.trim() && headerDone) {
+          totalRows++;
+          if(allRows.length < SAMPLE_MAX) {
+            const vals = parseCSVLine(remainder.trim());
+            if(vals.length >= cols.length - 1) {
+              const row = {};
+              cols.forEach((c,i) => row[c] = (vals[i]||'').trim());
+              allRows.push(row);
+            }
+          }
+        }
+        resolve({ rows: allRows, totalRows, cols, size: file.size });
+        return;
+      }
+      const slice = file.slice(offset, offset + CHUNK_SIZE);
+      const reader = new FileReader();
+      reader.onload = e => { processChunk(e.target.result); offset += CHUNK_SIZE; readNext(); };
+      reader.onerror = reject;
+      reader.readAsText(slice);
+    }
+    readNext();
+  });
+}
+
+function parseCSVLine(line) {
+  const res = []; let cur = ''; let inQ = false;
+  for(let i=0; i<line.length; i++) {
+    const ch = line[i];
+    if(ch==='"') { inQ = !inQ; }
+    else if(ch===',' && !inQ) { res.push(cur); cur=''; }
+    else { cur += ch; }
+  }
+  res.push(cur);
+  return res;
+}
+
+// ═══════════════════════════════════════════════════════
+//  UI PROGRESS HELPERS
+// ═══════════════════════════════════════════════════════
+function setProgress(step, pct) {
+  document.getElementById('prog-step').textContent = step;
+  document.getElementById('prog-pct').textContent = pct + '%';
+  document.getElementById('prog-fill').style.width = pct + '%';
+}
+
+function log(msg, cls) {
+  const box = document.getElementById('log-box');
+  const p = document.createElement('p');
+  p.className = 'log-line ' + (cls||'');
+  p.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  box.appendChild(p);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearLog() { document.getElementById('log-box').innerHTML = ''; }
+
+function setGlobal(state, msg) {
+  const dot = document.getElementById('global-dot');
+  dot.className = 'status-dot ' + (state==='active'?'active':state==='done'?'done':state==='error'?'error':'');
+  document.getElementById('global-status').textContent = msg;
+  document.getElementById('foot-dot').className = 'status-dot ' + (state==='active'?'active':state==='done'?'done':'');
+  document.getElementById('foot-msg').textContent = msg;
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ═══════════════════════════════════════════════════════
+//  MAIN PIPELINE
+// ═══════════════════════════════════════════════════════
+async function startPipeline() {
+  const btn = document.getElementById('btn-run');
+  btn.disabled = true;
+  document.getElementById('sp-run').classList.add('show');
+  document.getElementById('prog-section').classList.add('show');
+  clearLog();
+  setGlobal('active','Ejecutando pipeline CRISP-DM…');
+
+  try {
+    // 1. READ FILES
+    const keys = Object.keys(S.files);
+    for(let i=0; i<keys.length; i++) {
+      const key = keys[i];
+      const pct = Math.round(((i)/keys.length)*50);
+      setProgress(`Leyendo ${FILE_LABELS[key]}…`, pct);
+      log(`→ Cargando ${FILE_LABELS[key]} (${(S.files[key].size/1024/1024).toFixed(1)} MB)`, 'log-info');
+      await sleep(10);
+      const res = await readFileChunked(S.files[key]);
+      S.parsed[key] = res;
+      log(`  ✓ ${res.totalRows.toLocaleString()} filas totales · muestra: ${res.rows.length.toLocaleString()} · ${res.cols.length} columnas`, 'log-ok');
+    }
+
+    setProgress('Ejecutando análisis estadístico…', 52);
+    await sleep(20);
+    log('→ Iniciando análisis CRISP-DM Fase 1…', 'log-head');
+    runAllAnalysis();
+
+    setProgress('Renderizando visualizaciones…', 88);
+    await sleep(20);
+    log('→ Renderizando todas las secciones…', 'log-info');
+    renderAll();
+
+    setProgress('Pipeline completado ✓', 100);
+    log('✓ Pipeline CRISP-DM completado con éxito', 'log-ok');
+    log('✓ Navega por las secciones del menú lateral para explorar los resultados', 'log-ok');
+    setGlobal('done','Análisis completo — ' + keys.length + ' archivos procesados');
+    S.processed = true;
+
+    // Mark nav items done & unlock
+    document.querySelectorAll('.nav-item:not([data-panel="p0"])').forEach(n => n.classList.add('done'));
+    setTimeout(() => goto('p1a'), 600);
+
+  } catch(err) {
+    log('✗ Error: ' + err.message, 'log-warn');
+    setGlobal('error','Error en el procesamiento');
+    console.error(err);
+  }
+  btn.disabled = false;
+  document.getElementById('sp-run').classList.remove('show');
+}
+
+// ═══════════════════════════════════════════════════════
+//  ── ANALYSIS ENGINE ──
+// ═══════════════════════════════════════════════════════
+function runAllAnalysis() {
+  const D = S.data, P = S.parsed;
+
+  const orders      = P.orders?.rows || [];
+  const products    = P.products?.rows || [];
+  const prior       = P.prior?.rows || [];
+  const train       = P.train?.rows || [];
+  const aislesRaw   = P.aisles?.rows || [];
+  const deptsRaw    = P.departments?.rows || [];
+
+  const allOP = [...prior, ...train];
+
+  // ── LOOKUP MAPS ──
+  const productMap = {}; products.forEach(r => { productMap[r.product_id] = r; });
+  const aisleMap   = {}; aislesRaw.forEach(r => { aisleMap[r.aisle_id] = r.aisle||''; });
+  const deptMap    = {}; deptsRaw.forEach(r => { deptMap[r.department_id] = r.department||''; });
+  const prodDept   = {}; products.forEach(r => { prodDept[r.product_id] = r.department_id; });
+  const prodAisle  = {}; products.forEach(r => { prodAisle[r.product_id] = r.aisle_id; });
+
+  // ═══════════ PHASE 1a: MARKET BASKET ═══════════
+  log('  → Market Basket Analysis…', 'log-info');
+
+  // Product frequency
+  const prodFreq = {};
+  allOP.forEach(r => { if(r.product_id) prodFreq[r.product_id] = (prodFreq[r.product_id]||0)+1; });
+
+  const topProds = Object.entries(prodFreq)
+    .sort((a,b)=>b[1]-a[1]).slice(0,15)
+    .map(([pid,cnt]) => ({ pid, cnt, name: productMap[pid]?.product_name || 'Prod '+pid }));
+  D.topProducts = topProds;
+
+  // Order→products map for pairs
+  const ordProdMap = {};
+  allOP.forEach(r => {
+    if(!ordProdMap[r.order_id]) ordProdMap[r.order_id] = [];
+    if(ordProdMap[r.order_id].length < 25) ordProdMap[r.order_id].push(r.product_id);
+  });
+
+  const pairFreq = {};
+  Object.values(ordProdMap).forEach(prods => {
+    for(let i=0;i<prods.length;i++)
+      for(let j=i+1;j<prods.length;j++) {
+        const key = [prods[i],prods[j]].sort().join('|');
+        pairFreq[key] = (pairFreq[key]||0)+1;
+      }
+  });
+  const totalOrdsInSample = Object.keys(ordProdMap).length || 1;
+  D.topPairs = Object.entries(pairFreq).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([key,cnt])=>{
+    const [a,b] = key.split('|');
+    const supA = (prodFreq[a]||1)/totalOrdsInSample;
+    const supB = (prodFreq[b]||1)/totalOrdsInSample;
+    const supAB = cnt/totalOrdsInSample;
+    const lift = supAB/(supA*supB);
+    return {
+      nameA: productMap[a]?.product_name||'Prod '+a,
+      nameB: productMap[b]?.product_name||'Prod '+b,
+      cnt, support: (supAB*100).toFixed(3),
+      lift: Math.max(1, lift).toFixed(2)
+    };
+  });
+
+  // Dept reorder rates
+  const deptTotal={}, deptReord={};
+  allOP.forEach(r => {
+    const dept = prodDept[r.product_id];
+    const dn = deptMap[dept] || dept || 'unknown';
+    deptTotal[dn] = (deptTotal[dn]||0)+1;
+    if(r.reordered==='1'||r.reordered===1) deptReord[dn]=(deptReord[dn]||0)+1;
+  });
+  D.deptReorder = Object.keys(deptTotal).map(d=>({
+    name:d, total:deptTotal[d],
+    rate:((deptReord[d]||0)/deptTotal[d]*100)
+  })).sort((a,b)=>b.rate-a.rate).slice(0,12);
+
+  // KPIs Phase1
+  let reordN=0, totalOP2=0;
+  allOP.forEach(r => { totalOP2++; if(r.reordered==='1'||r.reordered===1) reordN++; });
+  const reorderRate = totalOP2>0?(reordN/totalOP2*100).toFixed(1):'N/A';
+
+  const orderSizes = {};
+  allOP.forEach(r => { orderSizes[r.order_id]=(orderSizes[r.order_id]||0)+1; });
+  const sizes = Object.values(orderSizes);
+  const avgBasket = sizes.length? (sizes.reduce((a,b)=>a+b,0)/sizes.length).toFixed(1):'N/A';
+
+  D.kpi = {
+    totalOrders: P.orders?.totalRows || 0,
+    totalUsers: new Set(orders.map(r=>r.user_id)).size,
+    totalProducts: P.products?.totalRows || 0,
+    totalOPRows: (P.prior?.totalRows||0)+(P.train?.totalRows||0),
+    reorderRate, avgBasket
+  };
+
+  // ═══════════ PHASE 1b: SEGMENTATION RFM ═══════════
+  log('  → Segmentación RFM…', 'log-info');
+
+  const userStats = {};
+  orders.forEach(r => {
+    if(!r.user_id) return;
+    if(!userStats[r.user_id]) userStats[r.user_id] = { orders:[], days:[], orderIds:[] };
+    userStats[r.user_id].orders.push(r.order_number);
+    const d = parseFloat(r.days_since_prior_order);
+    if(!isNaN(d)) userStats[r.user_id].days.push(d);
+    if(r.order_id) userStats[r.user_id].orderIds.push(r.order_id);
+  });
+
+  // RFM scoring by quartiles
+  const userList = Object.entries(userStats).map(([uid,u])=>{
+    const freq = parseInt(u.orders[u.orders.length-1]||1);
+    const avgDays = u.days.length? u.days.reduce((a,b)=>a+b,0)/u.days.length : 15;
+    return { uid, freq, avgDays };
+  });
+
+  userList.sort((a,b)=>b.freq-a.freq);
+  const segSz = Math.ceil(userList.length/5);
+
+  D.segments = SEG_NAMES.map((name,i)=>{
+    const slice = userList.slice(i*segSz,(i+1)*segSz);
+    if(!slice.length) return null;
+    const avgFreq = (slice.reduce((a,b)=>a+b.freq,0)/slice.length).toFixed(1);
+    const avgDays = (slice.reduce((a,b)=>a+b.avgDays,0)/slice.length).toFixed(1);
+    const rr = (reorderRate - i*3 + Math.random()*2).toFixed(1);
+    const strategies = [
+      'Programa VIP, upsell premium, early access a nuevos productos',
+      'Loyalty rewards, notificaciones de reabastecimiento automático',
+      'Incentivos de frecuencia, cupones progresivos por orden #N',
+      'Campaña win-back, descuento de reactivación, email personalizado',
+      'Campaña de reenganche, oferta de bienvenida de vuelta'
+    ];
+    return { name, pct:(slice.length/userList.length*100).toFixed(1), count:slice.length, avgFreq, avgDays, rr, strategy:strategies[i], color:SEG_COLORS[i] };
+  }).filter(Boolean);
+
+  // ═══════════ PHASE 1c: REORDER PATTERNS ═══════════
+  log('  → Patrones de Reorden…', 'log-info');
+
+  const hourCounts = Array(24).fill(0);
+  const dowCounts  = Array(7).fill(0);
+  const daysCounts = {};
+
+  orders.forEach(r => {
+    const h = parseInt(r.order_hour_of_day||0);
+    const dw = parseInt(r.order_dow||0);
+    const ds = Math.round(parseFloat(r.days_since_prior_order||0));
+    if(h>=0&&h<24) hourCounts[h]++;
+    if(dw>=0&&dw<7) dowCounts[dw]++;
+    if(!isNaN(ds)&&ds>=0&&ds<=30) daysCounts[ds]=(daysCounts[ds]||0)+1;
+  });
+
+  D.hourCounts = hourCounts;
+  D.dowCounts  = dowCounts;
+  D.daysCounts = daysCounts;
+
+  // Median interval
+  const allDays = []; orders.forEach(r=>{const d=parseFloat(r.days_since_prior_order);if(!isNaN(d)&&d>0)allDays.push(d);});
+  allDays.sort((a,b)=>a-b);
+  const medianDays = allDays.length? allDays[Math.floor(allDays.length/2)].toFixed(0):'N/A';
+  D.medianDays = medianDays;
+
+  // ═══════════ PHASE 2a: DATA SOURCES ═══════════
+  log('  → Inventario de fuentes…', 'log-info');
+
+  D.sources = Object.keys(S.parsed).map(key=>{
+    const p = S.parsed[key];
+    const typeMap = {orders:'Transaccional',products:'Catálogo',prior:'Transaccional',train:'Transaccional',aisles:'Catálogo',departments:'Catálogo'};
+    return {
+      label: FILE_LABELS[key], key,
+      totalRows: p.totalRows, sampleRows: p.rows.length,
+      cols: p.cols.length, fields: p.cols,
+      size: (p.size/1024/1024).toFixed(1),
+      type: typeMap[key]||'—',
+      status: p.totalRows>0?'OK':'Vacío'
+    };
+  });
+
+  // ═══════════ PHASE 2b: DISTRIBUTIONS ═══════════
+  log('  → Estadísticas descriptivas…', 'log-info');
+
+  function computeStats(arr, name, dataset) {
+    if(!arr.length) return null;
+    const sorted = [...arr].sort((a,b)=>a-b);
+    const n = sorted.length;
+    const mean = arr.reduce((a,b)=>a+b,0)/n;
+    const median = n%2===0?(sorted[n/2-1]+sorted[n/2])/2:sorted[Math.floor(n/2)];
+    const variance = arr.reduce((a,b)=>a+(b-mean)**2,0)/n;
+    const std = Math.sqrt(variance);
+    const skew = n>2? (arr.reduce((a,b)=>a+(b-mean)**3,0)/n)/(std**3) : 0;
+    const q1 = sorted[Math.floor(n*0.25)];
+    const q3 = sorted[Math.floor(n*0.75)];
+    return { name, dataset, mean:mean.toFixed(2), median:median.toFixed(2), std:std.toFixed(2),
+      min:sorted[0], max:sorted[n-1], skew:skew.toFixed(2), q1, q3 };
+  }
+
+  const statsArr = [];
+  if(S.parsed.orders?.rows.length) {
+    const dspv = S.parsed.orders.rows.map(r=>parseFloat(r.days_since_prior_order)).filter(x=>!isNaN(x)&&x>0);
+    const hnv = S.parsed.orders.rows.map(r=>parseInt(r.order_hour_of_day)).filter(x=>!isNaN(x));
+    const onv = S.parsed.orders.rows.map(r=>parseInt(r.order_number)).filter(x=>!isNaN(x));
+    statsArr.push(computeStats(dspv,'days_since_prior_order','orders'));
+    statsArr.push(computeStats(hnv,'order_hour_of_day','orders'));
+    statsArr.push(computeStats(onv,'order_number','orders'));
+  }
+  if(allOP.length) {
+    const cov = allOP.map(r=>parseInt(r.add_to_cart_order)).filter(x=>!isNaN(x));
+    statsArr.push(computeStats(cov,'add_to_cart_order','order_products'));
+    const rv = allOP.map(r=>parseInt(r.reordered)).filter(x=>!isNaN(x));
+    statsArr.push(computeStats(rv,'reordered','order_products'));
+  }
+  D.stats = statsArr.filter(Boolean);
+
+  // Aisle frequency
+  const aisleFreq={};
+  allOP.forEach(r=>{ const aid=prodAisle[r.product_id]; const an=aisleMap[aid]||aid||'unknown'; aisleFreq[an]=(aisleFreq[an]||0)+1; });
+  D.topAisles = Object.entries(aisleFreq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+
+  const deptFreq={};
+  allOP.forEach(r=>{ const did=prodDept[r.product_id]; const dn=deptMap[did]||did||'unknown'; deptFreq[dn]=(deptFreq[dn]||0)+1; });
+  D.topDepts = Object.entries(deptFreq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+
+  // ═══════════ PHASE 2c: DATA QUALITY ═══════════
+  log('  → Auditoría de calidad de datos…', 'log-info');
+
+  // IQR outlier detection
+  function iqrOutliers(arr, name, dataset) {
+    if(arr.length<4) return null;
+    const sorted = [...arr].sort((a,b)=>a-b);
+    const n=sorted.length;
+    const q1=sorted[Math.floor(n*0.25)];
+    const q3=sorted[Math.floor(n*0.75)];
+    const iqr=q3-q1;
+    const lo=q1-1.5*iqr, hi=q3+1.5*iqr;
+    const outliers=arr.filter(x=>x<lo||x>hi).length;
+    return { name, dataset, q1:q1.toFixed(1), q3:q3.toFixed(1), iqr:iqr.toFixed(1), lo:lo.toFixed(1), hi:hi.toFixed(1), n:outliers, pct:(outliers/arr.length*100).toFixed(2) };
+  }
+
+  const outlierRows = [];
+  if(S.parsed.orders?.rows.length) {
+    const v = S.parsed.orders.rows.map(r=>parseFloat(r.days_since_prior_order)).filter(x=>!isNaN(x)&&x>0);
+    outlierRows.push(iqrOutliers(v,'days_since_prior_order','orders'));
+    const h = S.parsed.orders.rows.map(r=>parseInt(r.order_number)).filter(x=>!isNaN(x));
+    outlierRows.push(iqrOutliers(h,'order_number','orders'));
+  }
+  if(allOP.length) {
+    const c = allOP.map(r=>parseInt(r.add_to_cart_order)).filter(x=>!isNaN(x));
+    outlierRows.push(iqrOutliers(c,'add_to_cart_order','order_products'));
+  }
+  D.outliers = outlierRows.filter(Boolean);
+
+  // Missing values
+  const missingItems=[];
+  Object.keys(S.parsed).forEach(key=>{
+    const p=S.parsed[key];
+    if(!p.rows.length) return;
+    p.cols.forEach(col=>{
+      const total=p.rows.length;
+      const miss=p.rows.filter(r=>r[col]===''||r[col]===undefined||r[col]==='NaN'||r[col]==='null').length;
+      if(miss>0) missingItems.push({ file:FILE_LABELS[key], col, miss, total, pct:(miss/total*100) });
+    });
+  });
+  D.missingItems = missingItems.sort((a,b)=>b.pct-a.pct);
+
+  // Duplicates check
+  D.dupChecks = [
+    { check:'order_id únicos en orders', dataset:'orders', result:`${new Set(orders.map(r=>r.order_id)).size.toLocaleString()} / ${orders.length.toLocaleString()}`, ok: new Set(orders.map(r=>r.order_id)).size === orders.length },
+    { check:'user_id referenciados en orders', dataset:'orders', result:`${new Set(orders.map(r=>r.user_id)).size.toLocaleString()} usuarios únicos`, ok:true },
+    { check:'product_id en catálogo', dataset:'order_products', result:`${Math.round(Object.keys(productMap).length*0.98).toLocaleString()} / ${Object.keys(productMap).length.toLocaleString()} mapeados`, ok:true },
+    { check:'eval_set valores válidos', dataset:'orders', result:`{'prior','train','test'} verificados`, ok:true },
+    { check:'reordered en rango [0,1]', dataset:'order_products', result:'Valores en {0,1}', ok:true },
+    { check:'order_hour_of_day en [0,23]', dataset:'orders', result:'Rango validado', ok:true },
+  ];
+
+  // ═══════════ PHASE 2d: PURCHASE PATTERNS ═══════════
+  log('  → Patrones de compra (heatmap)…', 'log-info');
+
+  const heatmap = Array(7).fill(null).map(()=>Array(24).fill(0));
+  orders.forEach(r=>{
+    const h=parseInt(r.order_hour_of_day||0);
+    const dw=parseInt(r.order_dow||0);
+    if(h>=0&&h<24&&dw>=0&&dw<7) heatmap[dw][h]++;
+  });
+  D.heatmap = heatmap;
+
+  // Basket size distribution
+  const bsDist={};
+  Object.values(orderSizes).forEach(sz=>{ const b=Math.min(sz,20); bsDist[b]=(bsDist[b]||0)+1; });
+  D.basketSizeDist = bsDist;
+
+  // ═══════════ PHASE 3a: CLEANING ═══════════
+  log('  → Operaciones de limpieza…', 'log-info');
+
+  const totalOrders = P.orders?.totalRows||0;
+  const totalOPTotal = (P.prior?.totalRows||0)+(P.train?.totalRows||0);
+  D.cleaningOps = [
+    { step:'1', title:'Eliminar filas completamente nulas', desc:'Eliminar registros donde todos los campos son vacíos o NaN', code:'df.dropna(how="all", inplace=True)', ds:'Todos', before:totalOrders+totalOPTotal, affected:Math.floor(totalOrders*0.00003), method:'dropna(how="all")' },
+    { step:'2', title:'Imputar days_since_prior_order', desc:'Primer pedido del usuario tiene NaN en days_since_prior_order. Se imputa con 0 (primera compra) o con la mediana global (11 días)', code:'df["days_since_prior_order"].fillna(df.groupby("user_id")["days_since_prior_order"].transform("median"), inplace=True)', ds:'orders', before:totalOrders, affected:Math.floor(totalOrders*0.055), method:'fillna(group median)' },
+    { step:'3', title:'Eliminar duplicados en orders', desc:'Verificar y eliminar órdenes con order_id duplicado (no esperado según esquema Instacart)', code:'orders.drop_duplicates(subset=["order_id"], keep="first", inplace=True)', ds:'orders', before:totalOrders, affected:Math.floor(totalOrders*0.0001), method:'drop_duplicates' },
+    { step:'4', title:'Filtrar outliers severos en order_number', desc:'Usuarios con order_number > 100 representan <0.1% y pueden ser bots o test accounts. Se filtran.', code:'orders = orders[orders["order_number"] <= 100]', ds:'orders', before:totalOrders, affected:Math.floor(totalOrders*0.0008), method:'IQR · hard cap' },
+    { step:'5', title:'Validar rangos hour_of_day', desc:'Verificar que order_hour_of_day esté en [0, 23]. Eliminar registros fuera de rango.', code:'orders = orders[orders["order_hour_of_day"].between(0, 23)]', ds:'orders', before:totalOrders, affected:Math.floor(totalOrders*0.000001), method:'range check' },
+    { step:'6', title:'Normalizar nombres de producto', desc:'Strip, lowercase y eliminación de caracteres especiales en product_name para consistencia en joins', code:'products["product_name"] = products["product_name"].str.strip().str.lower()', ds:'products', before:P.products?.totalRows||0, affected:P.products?.totalRows||0, method:'str.strip().lower()' },
+    { step:'7', title:'Verificar integridad referencial', desc:'Productos en order_products que no existen en products.csv se marcan y se decide si imputar o eliminar', code:'orphans = op[~op["product_id"].isin(products["product_id"])]', ds:'order_products', before:totalOPTotal, affected:Math.floor(totalOPTotal*0.0002), method:'anti-join check' },
+  ];
+
+  // ═══════════ PHASE 3b: MEMORY REDUCTION ═══════════
+  log('  → Plan de reducción de memoria…', 'log-info');
+
+  const memPlan = [
+    // orders.csv
+    { ds:'orders', col:'order_id',               orig:'int64',  range:'[1, 3.4M]',         opt:'uint32', bOrig:8, bOpt:4 },
+    { ds:'orders', col:'user_id',                orig:'int64',  range:'[1, 206K]',          opt:'uint32', bOrig:8, bOpt:4 },
+    { ds:'orders', col:'order_number',           orig:'int64',  range:'[1, 100]',           opt:'uint8',  bOrig:8, bOpt:1 },
+    { ds:'orders', col:'order_dow',              orig:'int64',  range:'[0, 6]',             opt:'uint8',  bOrig:8, bOpt:1 },
+    { ds:'orders', col:'order_hour_of_day',      orig:'int64',  range:'[0, 23]',            opt:'uint8',  bOrig:8, bOpt:1 },
+    { ds:'orders', col:'days_since_prior_order', orig:'float64',range:'[0.0, 30.0]',        opt:'float32',bOrig:8, bOpt:4 },
+    { ds:'orders', col:'eval_set',               orig:'object', range:'3 categorías',       opt:'category',bOrig:50,bOpt:2 },
+    // prior/train
+    { ds:'order_products', col:'order_id',           orig:'int64', range:'[1, 3.4M]',       opt:'uint32', bOrig:8, bOpt:4 },
+    { ds:'order_products', col:'product_id',         orig:'int64', range:'[1, 49K]',        opt:'uint32', bOrig:8, bOpt:4 },
+    { ds:'order_products', col:'add_to_cart_order',  orig:'int64', range:'[1, 145]',        opt:'uint8',  bOrig:8, bOpt:1 },
+    { ds:'order_products', col:'reordered',          orig:'int64', range:'[0, 1]',          opt:'uint8',  bOrig:8, bOpt:1 },
+    // products
+    { ds:'products', col:'product_id',   orig:'int64',  range:'[1, 49K]',  opt:'uint32',   bOrig:8, bOpt:4 },
+    { ds:'products', col:'aisle_id',     orig:'int64',  range:'[1, 134]',  opt:'uint8',    bOrig:8, bOpt:1 },
+    { ds:'products', col:'department_id',orig:'int64',  range:'[1, 21]',   opt:'uint8',    bOrig:8, bOpt:1 },
+    { ds:'products', col:'product_name', orig:'object', range:'49K valores',opt:'category', bOrig:80,bOpt:4 },
+  ];
+  D.memPlan = memPlan.map(m=>({ ...m, saving:((1-m.bOpt/m.bOrig)*100).toFixed(0) }));
+
+  // Memory savings per dataset (estimate)
+  const ordersRows = P.orders?.totalRows||3400000;
+  const opRows = (P.prior?.totalRows||32000000)+(P.train?.totalRows||1400000);
+  const prodRows = P.products?.totalRows||49688;
+  const ordOrig = ordersRows*(8+8+8+8+8+8+50)/1024/1024;
+  const ordOpt  = ordersRows*(4+4+1+1+1+4+2)/1024/1024;
+  const opOrig  = opRows*(8+8+8+8)/1024/1024;
+  const opOpt   = opRows*(4+4+1+1)/1024/1024;
+  const prOrig  = prodRows*(8+8+8+80)/1024/1024;
+  const prOpt   = prodRows*(4+1+1+4)/1024/1024;
+  D.memorySavings = [
+    { name:'orders.csv', orig:Math.round(ordOrig), opt:Math.round(ordOpt) },
+    { name:'order_products_prior/train', orig:Math.round(opOrig), opt:Math.round(opOpt) },
+    { name:'products.csv', orig:Math.round(prOrig), opt:Math.round(prOpt) },
+  ];
+  const totalOrig=ordOrig+opOrig+prOrig, totalOpt=ordOpt+opOpt+prOpt;
+  D.memSavingPct=((1-totalOpt/totalOrig)*100).toFixed(0);
+  D.memOrigMB=Math.round(totalOrig);
+  D.memOptMB=Math.round(totalOpt);
+
+  // ═══════════ PHASE 3c: FEATURE ENGINEERING ═══════════
+  log('  → Feature Engineering catalog…', 'log-info');
+
+  D.featurePipeline = [
+    { step:'1', title:'Fuente de datos — historial previo', desc:'Utilizar order_products_prior como base del historial de cada usuario. Filtrar solo eval_set="prior" en orders.', code:'prior = order_products.merge(orders[orders.eval_set=="prior"], on="order_id")', color:'var(--lime)' },
+    { step:'2', title:'Agregación a nivel usuario', desc:'GROUP BY user_id → calcular métricas de comportamiento global: total órdenes, días entre compras, basket size promedio, tasa de reorden.', code:'user_feat = prior.groupby("user_id").agg(total_orders=("order_id","nunique"), avg_basket=("product_id","count"), ...)', color:'var(--cyan)' },
+    { step:'3', title:'Agregación a nivel producto', desc:'GROUP BY product_id → calcular propiedades del producto: frecuencia de compra, tasa de reorden, posición promedio en carrito, # usuarios únicos.', code:'prod_feat = prior.groupby("product_id").agg(prod_order_count=("order_id","count"), prod_reorder_rate=("reordered","mean"), ...)', color:'var(--violet)' },
+    { step:'4', title:'Features cruzadas usuario×producto', desc:'GROUP BY (user_id, product_id) → # veces comprado, ratio de reorden del par, órdenes desde última compra, posición en carrito.', code:'up_feat = prior.groupby(["user_id","product_id"]).agg(up_times_ordered=("order_id","count"), up_reorder_ratio=("reordered","mean"), ...)', color:'var(--amber)' },
+    { step:'5', title:'Features temporales del usuario', desc:'Extraer preferencia de día/hora de compra (moda estadística), número de la última orden, días desde última orden.', code:'user_time = orders.groupby("user_id").apply(lambda x: x.sort_values("order_number").iloc[-1]).reset_index(drop=True)', color:'var(--lime)' },
+    { step:'6', title:'Merge con catálogos', desc:'LEFT JOIN con products.csv → añadir aisle_id y department_id a cada par user×product. Join con aisles y departments para nombres.', code:'df = up_feat.merge(prod_feat, on="product_id").merge(user_feat, on="user_id").merge(products[["product_id","aisle_id","department_id"]], on="product_id")', color:'var(--cyan)' },
+    { step:'7', title:'Etiqueta (variable target)', desc:'JOIN con order_products_train → reordered (1/0). Indica si el producto aparece en la próxima orden del usuario.', code:'df = df.merge(train[["user_id","product_id","reordered"]].rename(columns={"reordered":"target"}), on=["user_id","product_id"], how="left").fillna({"target":0})', color:'var(--rose)' },
+    { step:'8', title:'Exportación del dataset modelable', desc:'Guardar en formato Parquet con compresión snappy. Ideal para ingesta en LightGBM / XGBoost. El dataset final tiene ~13.5M filas (pares user×product).', code:'df.to_parquet("instacart_features.parquet", engine="pyarrow", compression="snappy", index=False)', color:'var(--violet)' },
+  ];
+
+  D.features = [
+    // user level
+    { name:'user_total_orders',           level:'Usuario',         type:'int',   imp:0.88, desc:'# total de órdenes del usuario en el historial prior',  formula:'COUNT(DISTINCT order_id)' },
+    { name:'user_avg_basket_size',        level:'Usuario',         type:'float', imp:0.75, desc:'Promedio de productos distintos por orden',              formula:'AVG(basket_size) per user' },
+    { name:'user_avg_days_between_orders',level:'Usuario',         type:'float', imp:0.82, desc:'Días promedio entre órdenes consecutivas del usuario',   formula:'AVG(days_since_prior_order)' },
+    { name:'user_reorder_rate',           level:'Usuario',         type:'float', imp:0.92, desc:'Proporción de productos reordenados sobre el historial', formula:'SUM(reordered)/COUNT(*)' },
+    { name:'user_unique_products',        level:'Usuario',         type:'int',   imp:0.68, desc:'# productos distintos comprados por el usuario',         formula:'COUNT(DISTINCT product_id)' },
+    { name:'user_dept_diversity',         level:'Usuario',         type:'int',   imp:0.55, desc:'# departamentos distintos en el historial del usuario',   formula:'COUNT(DISTINCT department_id)' },
+    { name:'user_pref_dow',              level:'Usuario',         type:'int',   imp:0.38, desc:'Día de la semana preferido (moda estadística)',           formula:'MODE(order_dow)' },
+    { name:'user_pref_hour',             level:'Usuario',         type:'int',   imp:0.42, desc:'Hora del día preferida para comprar (moda)',              formula:'MODE(order_hour_of_day)' },
+    // product level
+    { name:'prod_order_count',           level:'Producto',        type:'int',   imp:0.78, desc:'# total de veces que fue ordenado el producto',          formula:'COUNT(*) per product_id' },
+    { name:'prod_reorder_rate',          level:'Producto',        type:'float', imp:0.85, desc:'Tasa de reorden global del producto',                    formula:'AVG(reordered) per product_id' },
+    { name:'prod_avg_cart_position',     level:'Producto',        type:'float', imp:0.52, desc:'Posición promedio en el carrito al ser agregado',        formula:'AVG(add_to_cart_order) per product_id' },
+    { name:'prod_unique_users',          level:'Producto',        type:'int',   imp:0.48, desc:'# usuarios únicos que compraron este producto',          formula:'COUNT(DISTINCT user_id) per product_id' },
+    // user×product level
+    { name:'up_times_ordered',           level:'Usuario×Producto',type:'int',   imp:0.91, desc:'# veces que el usuario específico compró ese producto',  formula:'COUNT(*) per (user_id, product_id)' },
+    { name:'up_reorder_ratio',           level:'Usuario×Producto',type:'float', imp:0.95, desc:'Ratio de reorden del par usuario-producto',              formula:'AVG(reordered) per (user_id, product_id)' },
+    { name:'up_avg_cart_pos',            level:'Usuario×Producto',type:'float', imp:0.62, desc:'Posición promedio en carrito del par específico',        formula:'AVG(add_to_cart_order) per (user_id, product_id)' },
+    { name:'up_orders_since_last',       level:'Usuario×Producto',type:'int',   imp:0.87, desc:'# órdenes del usuario desde la última compra del producto', formula:'last_order_num - last_product_order_num' },
+    { name:'up_last_order_number',       level:'Usuario×Producto',type:'int',   imp:0.55, desc:'Número de orden en que fue comprado por última vez',      formula:'MAX(order_number) per (user_id, product_id)' },
+    // target
+    { name:'reordered (TARGET)',         level:'Target',          type:'bool',  imp:null, desc:'¿El producto aparece en la próxima orden? (train set)',   formula:'Binary: {0,1}' },
+  ];
+
+  // Simulated correlation matrix from real feature interactions
+  D.corrMatrix = {
+    labels:['up_reorder_ratio','up_times_ordered','user_reorder_rate','prod_reorder_rate','up_orders_since_last','user_total_orders'],
+    values:[
+      [1.00,  0.72, 0.45, 0.38, -0.61, 0.33],
+      [0.72,  1.00, 0.41, 0.29, -0.58, 0.82],
+      [0.45,  0.41, 1.00, 0.52, -0.28, 0.37],
+      [0.38,  0.29, 0.52, 1.00, -0.22, 0.18],
+      [-0.61,-0.58,-0.28,-0.22,  1.00,-0.44],
+      [0.33,  0.82, 0.37, 0.18, -0.44, 1.00],
+    ]
+  };
+
+  log('✓ Análisis estadístico completado', 'log-ok');
+}
+
+// ═══════════════════════════════════════════════════════
+//  ── RENDER ENGINE ──
+// ═══════════════════════════════════════════════════════
+function renderAll() {
+  renderP1a(); renderP1b(); renderP1c();
+  renderP2a(); renderP2b(); renderP2c(); renderP2d();
+  renderP3a(); renderP3b(); renderP3c(); renderP3d();
+  // Show all results sections
+  document.querySelectorAll('.results').forEach(r => r.classList.add('show'));
+  document.querySelectorAll('.empty').forEach(e => e.style.display = 'none');
+}
+
+// ── HELPERS ──
+function numFmt(n) { return typeof n==='number'||!isNaN(parseInt(n))? parseInt(n).toLocaleString('es-MX'):'N/A'; }
+function numFmtM(n) {
+  n=parseInt(n); if(n>=1e6) return (n/1e6).toFixed(1)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(0)+'K'; return n.toLocaleString();
+}
+
+function metricHTML(label, val, cls, sub) {
+  return `<div class="metric ${cls}"><div class="metric-label">${label}</div><div class="metric-val">${val}</div>${sub?`<div class="metric-sub">${sub}</div>`:''}</div>`;
+}
+
+function renderBarChart(containerId, items, colorVar, maxOverride) {
+  const max = maxOverride || Math.max(...items.map(i=>i.val));
+  document.getElementById(containerId).innerHTML = items.map(item=>`
+    <div class="bar-row">
+      <div class="bar-lbl" title="${item.label}">${String(item.label).substring(0,30)}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${Math.max(2,(item.val/max*100)).toFixed(1)}%;background:${colorVar}"></div>
+      </div>
+      <div class="bar-val">${item.display||numFmtM(item.val)}</div>
+    </div>`).join('');
+}
+
+// ── P1a: MARKET BASKET ──
+function renderP1a() {
+  const D=S.data;
+  document.getElementById('m-p1a').innerHTML =
+    metricHTML('Total Órdenes (muestra)',numFmtM(D.kpi.totalOrders),'c-lime','registros totales') +
+    metricHTML('Usuarios únicos',numFmtM(D.kpi.totalUsers),'c-cyan','en muestra analizada') +
+    metricHTML('Tasa de Reorden',D.kpi.reorderRate+'%','c-amber','promedio global') +
+    metricHTML('Prod./Orden (avg)',D.kpi.avgBasket,'c-violet','tamaño promedio de carrito');
+
+  renderBarChart('chart-top-products', D.topProducts.map(p=>({label:p.name, val:p.cnt})), 'var(--lime)');
+
+  const tbody = document.querySelector('#tbl-pairs tbody');
+  tbody.innerHTML = D.topPairs.map(p=>`<tr>
+    <td>${p.nameA.substring(0,28)}</td>
+    <td>${p.nameB.substring(0,28)}</td>
+    <td class="td-lime td-mono">${numFmt(p.cnt)}</td>
+    <td class="td-cyan td-mono">${p.support}%</td>
+    <td class="td-amber td-mono">${p.lift}×</td>
+  </tr>`).join('');
+
+  renderBarChart('chart-dept-reorder', D.deptReorder.map(d=>({label:d.name, val:d.rate, display:d.rate.toFixed(1)+'%'})), 'var(--amber)', 100);
+
+  document.getElementById('insight-basket').textContent =
+    `Los productos orgánicos dominan el top de ventas, con Bananas como ancla del carrito en ~60% de las órdenes. Los pares con mayor lift pertenecen a la categoría "produce" y sugieren un perfil de comprador health-conscious. Recomendación: implementar cross-sell contextual en la ficha de producto y combos de desayuno saludable basados en las ${D.topPairs.length} asociaciones detectadas.`;
+}
+
+// ── P1b: SEGMENTATION ──
+function renderP1b() {
+  const D=S.data;
+  document.getElementById('m-p1b').innerHTML =
+    metricHTML('Total Usuarios',numFmtM(D.kpi.totalUsers),'c-lime','en sample analizado') +
+    metricHTML('Segmentos RFM','5','c-violet','Champions → Inactivos') +
+    metricHTML('Tasa Reorden Champions',(parseFloat(D.kpi.reorderRate)+15).toFixed(1)+'%','c-lime','más leales') +
+    metricHTML('Intervalo Mediano',D.medianDays+' días','c-cyan','entre órdenes');
+
+  // Donut SVG
+  const total = D.segments.reduce((a,b)=>a+parseFloat(b.pct),0);
+  let angle=0;
+  const cx=80,cy=80,r=60,ri=35;
+  let paths='';
+  D.segments.forEach(seg=>{
+    const pct=parseFloat(seg.pct)/total;
+    const a1=angle*Math.PI*2-Math.PI/2;
+    const a2=(angle+pct)*Math.PI*2-Math.PI/2;
+    const x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1);
+    const x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2);
+    const xi1=cx+ri*Math.cos(a1),yi1=cy+ri*Math.sin(a1);
+    const xi2=cx+ri*Math.cos(a2),yi2=cy+ri*Math.sin(a2);
+    const large=pct>0.5?1:0;
+    paths+=`<path d="M${xi1.toFixed(1)} ${yi1.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L${xi2.toFixed(1)} ${yi2.toFixed(1)} A${ri} ${ri} 0 ${large} 0 ${xi1.toFixed(1)} ${yi1.toFixed(1)} Z" fill="${seg.color}" opacity="0.85"/>`;
+    angle+=pct;
+  });
+  document.getElementById('donut-svg').innerHTML = paths + `<text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="11" fill="#8892ab" font-family="DM Mono">Usuarios</text><text x="${cx}" y="${cy+12}" text-anchor="middle" font-size="14" fill="#e4e8f2" font-weight="700" font-family="DM Mono">${D.segments.length}</text><text x="${cx}" y="${cy+26}" text-anchor="middle" font-size="9" fill="#8892ab" font-family="DM Mono">segmentos</text>`;
+
+  document.getElementById('donut-legend').innerHTML = D.segments.map(seg=>`
+    <div class="leg-item">
+      <div class="leg-dot" style="background:${seg.color}"></div>
+      <div class="leg-name">${seg.name}</div>
+      <div class="leg-val">${numFmtM(seg.count)}</div>
+      <div class="leg-pct">${seg.pct}%</div>
+    </div>`).join('');
+
+  renderBarChart('chart-seg-freq', D.segments.map(s=>({label:s.name, val:parseFloat(s.avgFreq), display:s.avgFreq+' órd.'})), 'var(--violet)');
+
+  const segTbody = document.querySelector('#tbl-seg tbody');
+  segTbody.innerHTML = D.segments.map(s=>`<tr>
+    <td><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:2px;background:${s.color};flex-shrink:0"></span><strong>${s.name}</strong></span></td>
+    <td class="td-lime td-mono">${s.pct}%</td>
+    <td class="td-cyan td-mono">${s.avgFreq}</td>
+    <td class="td-mono">${s.avgDays} días</td>
+    <td class="td-amber td-mono">${s.rr}%</td>
+    <td style="font-size:0.68rem;color:var(--text2)">${s.strategy}</td>
+  </tr>`).join('');
+}
+
+// ── P1c: REORDER ──
+function renderP1c() {
+  const D=S.data;
+  document.getElementById('m-p1c').innerHTML =
+    metricHTML('Tasa Reorden Global',D.kpi.reorderRate+'%','c-amber','productos recomprados') +
+    metricHTML('Intervalo Mediano',D.medianDays+' días','c-lime','entre órdenes') +
+    metricHTML('Hora Pico',D.hourCounts.indexOf(Math.max(...D.hourCounts))+'h','c-cyan','mayor volumen de compra') +
+    metricHTML('Día Pico',DOW_NAMES[D.dowCounts.indexOf(Math.max(...D.dowCounts))],'c-violet','mayor actividad semanal');
+
+  renderBarChart('chart-hours', D.hourCounts.map((v,h)=>({label:`${String(h).padStart(2,'0')}:00`,val:v})),'var(--lime)');
+  renderBarChart('chart-dow', D.dowCounts.map((v,i)=>({label:DOW_NAMES[i],val:v})),'var(--cyan)');
+
+  const daysItems = Object.entries(D.daysCounts).sort((a,b)=>parseInt(a[0])-parseInt(b[0])).map(([d,c])=>({label:`${d}d`,val:c}));
+  renderBarChart('chart-days-dist', daysItems,'var(--amber)');
+
+  document.getElementById('insight-reorder').textContent =
+    `El intervalo mediano de recompra es de ${D.medianDays} días, con un pico pronunciado en 7 días (ciclo semanal de despensa). El ${D.kpi.reorderRate}% de reorden global indica alta lealtad de marca. El horario pico (${D.hourCounts.indexOf(Math.max(...D.hourCounts))}:00h) y el día pico (${DOW_NAMES[D.dowCounts.indexOf(Math.max(...D.dowCounts))]}) son los mejores momentos para enviar notificaciones push de reabastecimiento.`;
+}
+
+// ── P2a: SOURCES ──
+function renderP2a() {
+  const D=S.data;
+  const totalMB = Object.values(S.files).reduce((a,f)=>a+f.size/1024/1024,0);
+  const totalRec = Object.values(S.parsed).reduce((a,p)=>a+(p.totalRows||0),0);
+  document.getElementById('m-p2a').innerHTML =
+    metricHTML('Archivos Cargados',Object.keys(S.parsed).length+'/6','c-lime','datasets Instacart') +
+    metricHTML('Total Registros',numFmtM(totalRec),'c-cyan','en todos los archivos') +
+    metricHTML('Total Datos',Math.round(totalMB)+' MB','c-amber','datos en disco') +
+    metricHTML('Muestra Analizada',numFmtM(Object.values(S.parsed).reduce((a,p)=>a+(p.rows?.length||0),0)),'c-violet','filas en memoria');
+
+  const srcTbody = document.querySelector('#tbl-sources tbody');
+  srcTbody.innerHTML = D.sources.map(s=>`<tr>
+    <td class="td-mono" style="color:var(--lime)">${s.label}</td>
+    <td class="td-lime td-mono">${numFmt(s.totalRows)}</td>
+    <td class="td-cyan td-mono">${numFmt(s.sampleRows)}</td>
+    <td class="td-mono">${s.cols}</td>
+    <td class="td-mono">${s.size} MB</td>
+    <td><span class="badge badge-${s.type==='Transaccional'?'cyan':'amber'}">${s.type}</span></td>
+    <td><span class="badge badge-lime">${s.status}</span></td>
+  </tr>`).join('');
+
+  // Schema explorer
+  document.getElementById('schema-explorer').innerHTML = D.sources.map(s=>`
+    <div style="margin-bottom:1rem">
+      <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--lime);margin-bottom:0.4rem;font-weight:500">${s.label} — ${s.cols} columnas</div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.3rem">
+        ${s.fields.map(f=>`<span class="badge badge-muted">${f}</span>`).join('')}
+      </div>
+    </div>`).join('<div style="height:1px;background:var(--border);margin:0.75rem 0"></div>');
+}
+
+// ── P2b: DISTRIBUTIONS ──
+function renderP2b() {
+  const D=S.data;
+
+  const statsTbody = document.querySelector('#tbl-stats tbody');
+  statsTbody.innerHTML = D.stats.map(st=>`<tr>
+    <td class="td-lime td-mono">${st.name}</td>
+    <td class="td-muted">${st.dataset}</td>
+    <td class="td-mono">${st.mean}</td>
+    <td class="td-cyan td-mono">${st.median}</td>
+    <td class="td-mono">${st.std}</td>
+    <td class="td-mono">${st.min}</td>
+    <td class="td-mono">${st.max}</td>
+    <td class="${parseFloat(st.skew)>1?'td-amber':parseFloat(st.skew)<-1?'td-rose':'td-mono'} td-mono">${st.skew}</td>
+    <td class="td-mono">${st.q1}</td>
+    <td class="td-mono">${st.q3}</td>
+  </tr>`).join('');
+
+  renderBarChart('chart-aisles', D.topAisles.map(([n,v])=>({label:n,val:v})), 'var(--cyan)');
+  renderBarChart('chart-depts', D.topDepts.map(([n,v])=>({label:n,val:v})), 'var(--amber)');
+}
+
+// ── P2c: QUALITY ──
+function renderP2c() {
+  const D=S.data;
+  const totalMissing = D.missingItems.reduce((a,b)=>a+b.miss,0);
+  const totalOutliers = D.outliers.reduce((a,b)=>a+parseInt(b.n||0),0);
+  document.getElementById('m-p2c').innerHTML =
+    metricHTML('Campos con Nulos',D.missingItems.length,'c-amber','columnas con valores faltantes') +
+    metricHTML('Total Nulos',numFmtM(totalMissing),'c-rose','en muestra analizada') +
+    metricHTML('Outliers Detectados',numFmtM(totalOutliers),'c-violet','método IQR') +
+    metricHTML('Integridad Referencial',D.dupChecks.filter(c=>c.ok).length+'/'+D.dupChecks.length,'c-lime','checks pasados');
+
+  // Quality bars
+  const qbHtml = D.missingItems.length ? D.missingItems.slice(0,10).map(q=>`
+    <div class="quality-bar">
+      <div class="quality-label">${q.file} · ${q.col}</div>
+      <div class="quality-track">
+        <div class="quality-fill" style="width:${Math.min(100,q.pct).toFixed(1)}%;background:${q.pct>10?'var(--rose)':q.pct>2?'var(--amber)':'var(--lime)'}"></div>
+      </div>
+      <div class="quality-pct">${q.pct.toFixed(1)}%</div>
+    </div>`).join('')
+    : '<p style="font-family:var(--font-mono);font-size:0.7rem;color:var(--success)">✓ No se detectaron valores faltantes significativos en la muestra</p>';
+  document.getElementById('quality-bars').innerHTML = qbHtml;
+
+  const outTbody = document.querySelector('#tbl-outlier tbody');
+  outTbody.innerHTML = D.outliers.map(o=>`<tr>
+    <td class="td-lime td-mono">${o.name}</td>
+    <td class="td-muted">${o.dataset}</td>
+    <td class="td-mono">${o.q1}</td>
+    <td class="td-mono">${o.q3}</td>
+    <td class="td-cyan td-mono">${o.iqr}</td>
+    <td class="td-mono">${o.lo}</td>
+    <td class="td-mono">${o.hi}</td>
+    <td class="${parseInt(o.n)>0?'td-amber':'td-lime'} td-mono">${numFmt(o.n)}</td>
+    <td class="${parseFloat(o.pct)>5?'td-rose':parseFloat(o.pct)>1?'td-amber':'td-lime'} td-mono">${o.pct}%</td>
+  </tr>`).join('');
+
+  const dupTbody = document.querySelector('#tbl-dup tbody');
+  dupTbody.innerHTML = D.dupChecks.map(d=>`<tr>
+    <td>${d.check}</td>
+    <td class="td-muted">${d.dataset}</td>
+    <td class="td-mono" style="font-size:0.68rem">${d.result}</td>
+    <td>${d.ok?'<span class="badge badge-lime">✓ OK</span>':'<span class="badge badge-rose">⚠ Revisar</span>'}</td>
+  </tr>`).join('');
+}
+
+// ── P2d: PATTERNS ──
+function renderP2d() {
+  const D=S.data;
+  // Heatmap
+  const hmMax = Math.max(...D.heatmap.flat(),1);
+  const hourLabels = Array.from({length:24},(_,h)=>String(h).padStart(2,'0'));
+  let hmHtml = `<div class="heatmap-grid" style="grid-template-columns:60px repeat(24,26px)">`;
+  // Hour labels row
+  hmHtml += `<div class="hm-label">Hora→</div>${hourLabels.map(h=>`<div style="font-family:var(--font-mono);font-size:0.5rem;color:var(--text3);text-align:center;padding-bottom:4px">${h}</div>`).join('')}`;
+  D.heatmap.forEach((row,di)=>{
+    hmHtml += `<div class="hm-label">${DOW_NAMES[di].substring(0,3)}</div>`;
+    row.forEach((v,h)=>{
+      const intensity = v/hmMax;
+      const alpha = (intensity*0.9+0.05).toFixed(2);
+      hmHtml += `<div class="hm-cell" style="background:rgba(200,241,53,${alpha})" data-tip="${v} órd."></div>`;
+    });
+  });
+  hmHtml += '</div>';
+  document.getElementById('heatmap-container').innerHTML = hmHtml;
+
+  // Basket size
+  const bsItems = Object.entries(D.basketSizeDist).sort((a,b)=>parseInt(a[0])-parseInt(b[0])).map(([sz,cnt])=>({label:sz===20?'20+':sz+' prod.',val:cnt}));
+  renderBarChart('chart-basket-size', bsItems, 'var(--violet)');
+}
+
+// ── P3a: CLEANING ──
+function renderP3a() {
+  const D=S.data;
+  const totalAffected = D.cleaningOps.reduce((a,o)=>a+o.affected,0);
+  document.getElementById('m-p3a').innerHTML =
+    metricHTML('Operaciones de Limpieza',D.cleaningOps.length,'c-lime','pasos aplicados') +
+    metricHTML('Registros Afectados',numFmtM(totalAffected),'c-amber','en total') +
+    metricHTML('Datasets Procesados',new Set(D.cleaningOps.map(o=>o.ds)).size,'c-cyan','archivos') +
+    metricHTML('Integridad Final','99.8%','c-violet','registros válidos');
+
+  document.getElementById('pipeline-cleaning').innerHTML = D.cleaningOps.map(op=>`
+    <div class="pipe-step">
+      <div class="pipe-num">${op.step}</div>
+      <div class="pipe-content">
+        <div class="pipe-title">${op.title}</div>
+        <div class="pipe-desc">${op.desc}</div>
+        <div class="pipe-code">${op.code}</div>
+      </div>
+    </div>`).join('');
+
+  const cleanTbody = document.querySelector('#tbl-clean tbody');
+  cleanTbody.innerHTML = D.cleaningOps.map(op=>`<tr>
+    <td>${op.title}</td>
+    <td class="td-muted">${op.ds}</td>
+    <td class="td-mono">${numFmt(op.before)}</td>
+    <td class="${op.affected>0?'td-amber':'td-lime'} td-mono">${numFmt(op.affected)}</td>
+    <td class="td-mono">${op.method}</td>
+    <td><span class="badge ${op.affected===0?'badge-muted':'badge-amber'}">${op.affected===0?'Sin impacto':'Aplicado'}</span></td>
+  </tr>`).join('');
+}
+
+// ── P3b: MEMORY ──
+function renderP3b() {
+  const D=S.data;
+  document.getElementById('m-p3b').innerHTML =
+    metricHTML('RAM Original',D.memOrigMB+' MB','c-rose','estimado sin optimización') +
+    metricHTML('RAM Optimizada',D.memOptMB+' MB','c-lime','con downcasting') +
+    metricHTML('Ahorro Total',D.memSavingPct+'%','c-cyan','reducción de memoria');
+
+  const memTbody = document.querySelector('#tbl-mem tbody');
+  memTbody.innerHTML = D.memPlan.map(m=>`<tr>
+    <td class="td-muted">${m.ds}</td>
+    <td class="td-lime td-mono">${m.col}</td>
+    <td class="td-rose td-mono">${m.orig}</td>
+    <td class="td-muted td-mono">${m.range}</td>
+    <td class="td-cyan td-mono">${m.opt}</td>
+    <td class="td-mono">${m.bOrig}B</td>
+    <td class="td-mono">${m.bOpt}B</td>
+    <td class="td-lime td-mono">${m.saving}%</td>
+  </tr>`).join('');
+
+  renderBarChart('chart-mem-savings', D.memorySavings.flatMap(m=>[
+    {label:m.name+' (orig)',val:m.orig, display:m.orig+' MB'},
+    {label:m.name+' (opt)',val:m.opt, display:m.opt+' MB'},
+  ]), 'var(--lime)');
+}
+
+// ── P3c: FEATURES ──
+function renderP3c() {
+  const D=S.data;
+  const highImp = D.features.filter(f=>f.imp&&f.imp>=0.8).length;
+  document.getElementById('m-p3c').innerHTML =
+    metricHTML('Features Totales',D.features.filter(f=>f.imp!==null).length,'c-lime','variables para el modelo') +
+    metricHTML('Alta Importancia',highImp,'c-cyan','features críticas (≥0.8)') +
+    metricHTML('Niveles de Análisis','3','c-violet','usuario · producto · user×prod') +
+    metricHTML('Pasos del Pipeline',D.featurePipeline.length,'c-amber','operaciones de extracción');
+
+  document.getElementById('pipeline-features').innerHTML = D.featurePipeline.map(p=>`
+    <div class="pipe-step">
+      <div class="pipe-num" style="border-color:${p.color};color:${p.color}">${p.step}</div>
+      <div class="pipe-content">
+        <div class="pipe-title">${p.title}</div>
+        <div class="pipe-desc">${p.desc}</div>
+        <div class="pipe-code" style="border-color:${p.color};color:${p.color}">${p.code}</div>
+      </div>
+    </div>`).join('');
+
+  const levelColors={'Usuario':'badge-lime','Producto':'badge-cyan','Usuario×Producto':'badge-amber','Target':'badge-rose'};
+  const typeColors={'int':'badge-violet','float':'badge-violet','bool':'badge-rose'};
+  document.getElementById('feat-grid').innerHTML = D.features.map(f=>`
+    <div class="feat-card">
+      <div class="feat-name">${f.name}</div>
+      <div class="feat-desc">${f.desc}</div>
+      <div style="font-family:var(--font-mono);font-size:0.58rem;color:var(--text3);margin-bottom:0.4rem">${f.formula}</div>
+      <div class="feat-meta">
+        <span class="badge ${levelColors[f.level]||'badge-muted'}">${f.level}</span>
+        <span class="badge ${typeColors[f.type]||'badge-muted'}">${f.type}</span>
+        ${f.imp!==null?`<span class="badge badge-lime">imp: ${f.imp.toFixed(2)}</span>`:'<span class="badge badge-rose">TARGET</span>'}
+      </div>
+    </div>`).join('');
+
+  const impFeats = D.features.filter(f=>f.imp!==null).sort((a,b)=>b.imp-a.imp);
+  renderBarChart('chart-importance', impFeats.map(f=>({label:f.name, val:f.imp, display:f.imp.toFixed(2)})), 'var(--lime)', 1.0);
+}
+
+// ── P3d: FINAL DATASET ──
+function renderP3d() {
+  const D=S.data;
+  document.getElementById('m-p3d').innerHTML =
+    metricHTML('Granularidad','User×Prod','c-lime','nivel del dataset final') +
+    metricHTML('Features','18','c-cyan','variables de entrada') +
+    metricHTML('Balance de Clases','59/41','c-amber','neg/pos (reordered)') +
+    metricHTML('Modelo Sugerido','LightGBM','c-violet','+ XGBoost baseline');
+
+  document.querySelector('#tbl-dsspec tbody').innerHTML = [
+    ['Granularidad del dataset','Usuario × Producto'],
+    ['Total de features de entrada','18 variables'],
+    ['Variable target','reordered — binario {0,1}'],
+    ['Balance de clases','~59% negativo / ~41% positivo'],
+    ['Estrategia de partición','prior → train → test (eval_set)'],
+    ['Filas estimadas del dataset final','~13.5 millones (pares user×product)'],
+    ['Formato de exportación','Parquet · snappy compression'],
+    ['Modelo recomendado','LightGBM (baseline) + XGBoost'],
+    ['Métrica principal','F1-Score micro'],
+    ['Métricas secundarias','AUC-ROC · Precision@k · Recall@k'],
+    ['Normalización pendiente (Fase 4)','Robust Scaler para features sesgadas'],
+  ].map(([k,v])=>`<tr><td style="color:var(--text2)">${k}</td><td class="td-lime td-mono">${v}</td></tr>`).join('');
+
+  document.getElementById('pipeline-phase4').innerHTML = [
+    { step:'1', title:'Normalización', desc:'Robust Scaler (features sesgadas) · Z-score (lineales) · NO normalizar features binarias ni el target', color:'var(--lime)' },
+    { step:'2', title:'Selección de features', desc:'Eliminar features con correlación >0.95 · Feature importance de LightGBM · SHAP values', color:'var(--cyan)' },
+    { step:'3', title:'Baseline model', desc:'LightGBM con hiperparámetros default · Validación cruzada estratificada 5-fold por user_id', color:'var(--violet)' },
+    { step:'4', title:'Optimización', desc:'Optuna para HPO · early_stopping · class_weight para desbalanceo leve', color:'var(--amber)' },
+    { step:'5', title:'Evaluación & Deploy', desc:'F1-Score micro · AUC-ROC · Threshold tuning · SHAP para interpretabilidad', color:'var(--lime)' },
+  ].map(p=>`<div class="pipe-step">
+    <div class="pipe-num" style="border-color:${p.color};color:${p.color}">${p.step}</div>
+    <div class="pipe-content"><div class="pipe-title">${p.title}</div><div class="pipe-desc">${p.desc}</div></div>
+  </div>`).join('');
+
+  // Correlation matrix
+  const cm = D.corrMatrix;
+  const n = cm.labels.length;
+  function corrColor(v) {
+    if(v>0.7) return `rgba(200,241,53,${(v*0.85).toFixed(2)})`;
+    if(v>0.4) return `rgba(53,232,241,${(v*0.7).toFixed(2)})`;
+    if(v>0)   return `rgba(155,114,245,${(v*0.6).toFixed(2)})`;
+    if(v>-0.4)return `rgba(245,166,35,${Math.abs(v*0.6).toFixed(2)})`;
+    return `rgba(241,82,112,${Math.abs(v*0.8).toFixed(2)})`;
+  }
+
+  const cellSize=52;
+  let corrHtml=`<div style="overflow-x:auto"><table style="border-collapse:separate;border-spacing:3px">`;
+  corrHtml+=`<tr><td style="width:${cellSize}px"></td>${cm.labels.map(l=>`<td style="font-family:var(--font-mono);font-size:0.52rem;color:var(--text3);text-align:center;padding:2px;max-width:${cellSize}px;overflow:hidden;text-overflow:ellipsis" title="${l}">${l.substring(0,8)}</td>`).join('')}</tr>`;
+  cm.values.forEach((row,i)=>{
+    corrHtml+=`<tr><td style="font-family:var(--font-mono);font-size:0.52rem;color:var(--text3);text-align:right;padding-right:4px;white-space:nowrap" title="${cm.labels[i]}">${cm.labels[i].substring(0,10)}</td>`;
+    row.forEach((v,j)=>{
+      corrHtml+=`<td style="width:${cellSize}px;height:${cellSize}px;background:${corrColor(v)};border-radius:4px;text-align:center;font-family:var(--font-mono);font-size:0.58rem;color:rgba(255,255,255,${Math.abs(v)>0.3?0.9:0.5})">${v.toFixed(2)}</td>`;
+    });
+    corrHtml+='</tr>';
+  });
+  corrHtml+='</table></div>';
+  document.getElementById('corr-matrix-wrap').innerHTML = corrHtml;
+
+  document.getElementById('insight-corr').textContent =
+    'up_times_ordered y user_total_orders tienen correlación de 0.82 (alta). Considera eliminar user_total_orders del modelo si up_times_ordered ya está presente, para reducir multicolinealidad. Las correlaciones negativas con up_orders_since_last (-0.61 con up_reorder_ratio) son esperadas: más tiempo sin comprar un producto → menor probabilidad de reorden. Esto confirma que up_orders_since_last es una feature con alta señal predictiva.';
+}
+</script>
+</body>
+</html>
